@@ -1,0 +1,188 @@
+extern {
+    fn getchar() -> i32;
+    fn putchar(c: i32) -> i32;
+}
+
+fn is_alpha(c: i32) -> i32 {
+    if c >= 97 { if c <= 122 { return 1; } }
+    if c >= 65 { if c <= 90 { return 1; } }
+    if c == 95 { return 1; }
+    return 0;
+}
+
+fn is_digit(c: i32) -> i32 {
+    if c >= 48 { if c <= 57 { return 1; } }
+    return 0;
+}
+
+fn is_alnum(c: i32) -> i32 {
+    if is_alpha(c) == 1 { return 1; }
+    if is_digit(c) == 1 { return 1; }
+    return 0;
+}
+
+fn is_space(c: i32) -> i32 {
+    if c == 32 { return 1; }
+    if c == 9 { return 1; }
+    if c == 10 { return 1; }
+    if c == 13 { return 1; }
+    return 0;
+}
+
+fn put_num(n: i32) -> i32 {
+    if n < 0 { let r = putchar(45); n = 0 - n; }
+    if n == 0 { return putchar(48); }
+    let mut digs = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut p = 0;
+    while n > 0 {
+        digs[p] = n - (n / 10) * 10;
+        p = p + 1;
+        n = n / 10;
+    }
+    let mut i = p - 1;
+    while i >= 0 {
+        let r = putchar(48 + digs[i]);
+        i = i - 1;
+    }
+    return 0;
+}
+
+fn emit(kind: i32, ch: i32) -> i32 {
+    let r = put_num(kind);
+    let sp = putchar(32);
+    let sq = putchar(39);
+    let r2 = putchar(ch);
+    let sq2 = putchar(39);
+    let nl = putchar(10);
+    return 0;
+}
+
+fn is_symbol(c: i32) -> i32 {
+    if c == 40 { return 1; }
+    if c == 41 { return 1; }
+    if c == 123 { return 1; }
+    if c == 125 { return 1; }
+    if c == 91 { return 1; }
+    if c == 93 { return 1; }
+    if c == 59 { return 1; }
+    if c == 44 { return 1; }
+    if c == 46 { return 1; }
+    if c == 58 { return 1; }
+    if c == 43 { return 1; }
+    if c == 45 { return 1; }
+    if c == 42 { return 1; }
+    if c == 47 { return 1; }
+    if c == 37 { return 1; }
+    if c == 61 { return 1; }
+    if c == 33 { return 1; }
+    if c == 60 { return 1; }
+    if c == 62 { return 1; }
+    if c == 38 { return 1; }
+    if c == 124 { return 1; }
+    if c == 64 { return 1; }
+    return 0;
+}
+
+fn main(argc: i32, argv: i32) -> i32 {
+    let mut done = 0;
+    let mut pb = 0;
+    let mut has_pb = 0;
+    while done == 0 {
+        let mut c = 0;
+        if has_pb == 1 {
+            c = pb;
+            has_pb = 0;
+        } else {
+            c = getchar();
+        }
+        while is_space(c) == 1 {
+            c = getchar();
+        }
+        if c < 0 {
+            done = 1;
+        } else {
+            if is_alpha(c) == 1 {
+                let r1 = put_num(1);
+                let sp = putchar(32);
+                let sq = putchar(39);
+                let r2 = putchar(c);
+                c = getchar();
+                while is_alnum(c) == 1 {
+                    let r3 = putchar(c);
+                    c = getchar();
+                }
+                pb = c;
+                has_pb = 1;
+                let sq2 = putchar(39);
+                let nl = putchar(10);
+            } else {
+                if is_digit(c) == 1 {
+                    let r1 = put_num(3);
+                    let sp = putchar(32);
+                    let sq = putchar(39);
+                    let r2 = putchar(c);
+                    c = getchar();
+                    while is_digit(c) == 1 {
+                        let r3 = putchar(c);
+                        c = getchar();
+                    }
+                    pb = c;
+                    has_pb = 1;
+                    let sq2 = putchar(39);
+                    let nl = putchar(10);
+                } else {
+                    if c == 34 {
+                        let r1 = put_num(4);
+                        let sp = putchar(32);
+                        let sq = putchar(39);
+                        c = getchar();
+                        while c != 34 {
+                            if c < 0 { c = 34; }
+                            if c == 10 { c = 34; }
+                            let r2 = putchar(c);
+                            c = getchar();
+                        }
+                        let sq2 = putchar(39);
+                        let nl = putchar(10);
+                    } else {
+                        if c == 47 {
+                            let nxt = getchar();
+                            if nxt == 47 {
+                                let mut sc = getchar();
+                                while sc != 10 {
+                                    if sc < 0 { sc = 10; }
+                                    sc = getchar();
+                                }
+                            } else {
+                                pb = nxt;
+                                has_pb = 1;
+                                let r = emit(5, c);
+                            }
+                        } else {
+                            if is_symbol(c) == 1 {
+                                let mut kind = 5;
+                                if c == 40 { kind = 6; }
+                                if c == 41 { kind = 6; }
+                                if c == 123 { kind = 6; }
+                                if c == 125 { kind = 6; }
+                                if c == 91 { kind = 6; }
+                                if c == 93 { kind = 6; }
+                                if c == 59 { kind = 6; }
+                                if c == 44 { kind = 6; }
+                                if c == 46 { kind = 6; }
+                                if c == 58 { kind = 6; }
+                                let r = emit(kind, c);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let r = put_num(0);
+    let sp = putchar(32);
+    let sq = putchar(39);
+    let sq2 = putchar(39);
+    let nl = putchar(10);
+    return 0;
+}

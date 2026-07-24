@@ -10,3 +10,10 @@ build/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# C build artifacts
+*.o
+*.obj
+*.exe
+!runec_new.exe
+
