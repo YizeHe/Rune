@@ -1,0 +1,21 @@
+fn main() -> i32 {
+    let a = 10;
+    let b = 3;
+    let add = a + b;
+    let sub = a - b;
+    let mul = a * b;
+    let div = a / b;
+    let rem = a % b;
+    if add == 13 {
+        if sub == 7 {
+            if mul == 30 {
+                if div == 3 {
+                    if rem == 1 {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}

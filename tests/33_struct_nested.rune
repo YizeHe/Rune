@@ -1,0 +1,16 @@
+struct Inner {
+    value: i32,
+}
+
+struct Outer {
+    label: i32,
+}
+
+fn main() -> i32 {
+    let inner = Inner { value: 42 };
+    let outer = Outer { label: 1 };
+    if inner.value == 42 {
+        return 0;
+    }
+    return 1;
+}

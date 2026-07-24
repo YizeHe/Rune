@@ -1,0 +1,25 @@
+fn add(a: i32, b: i32) -> i32 {
+    return a + b;
+}
+
+fn multiply(a: i32, b: i32) -> i32 {
+    return a * b;
+}
+
+fn subtract(a: i32, b: i32) -> i32 {
+    return a - b;
+}
+
+fn main() -> i32 {
+    let s = add(10, 5);
+    let m = multiply(3, 4);
+    let d = subtract(20, 5);
+    if s == 15 {
+        if m == 12 {
+            if d == 15 {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}

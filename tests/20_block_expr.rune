@@ -1,0 +1,12 @@
+fn main() -> i32 {
+    let mut x = 0;
+    {
+        let a = 3;
+        let b = 4;
+        x = a + b;
+    }
+    if x == 7 {
+        return 0;
+    }
+    return 1;
+}

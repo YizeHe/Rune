@@ -1,0 +1,11 @@
+fn identity(x: i32) -> i32 {
+    return x;
+}
+
+fn main() -> i32 {
+    let result = identity(42);
+    if result == 42 {
+        return 0;
+    }
+    return 1;
+}

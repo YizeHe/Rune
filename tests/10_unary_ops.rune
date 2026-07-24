@@ -1,0 +1,8 @@
+fn main() -> i32 {
+    let x = 42;
+    let neg = -x;
+    if neg == -42 {
+        return 0;
+    }
+    return 1;
+}

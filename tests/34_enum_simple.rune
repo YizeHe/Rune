@@ -1,0 +1,9 @@
+enum Status {
+    Ok,
+    Err,
+}
+
+fn main() -> i32 {
+    let s = Status::Ok;
+    return 0;
+}

@@ -1,0 +1,10 @@
+fn main() -> i32 {
+    if true && true {
+        if true || false {
+            if !false {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}

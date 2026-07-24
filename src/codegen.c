@@ -176,6 +176,7 @@ static void cg_trait_vtable(StrBuf *out, Stmt *s) {
         cg_type(out, tm->ret_type);
         sb_appendf(out, " (*%s)(void* self", sanitize(tm->name, cg_arena));
         for (int j = 0; j < tm->param_count; j++) {
+            if (tm->params[j].name && strcmp(tm->params[j].name, "self") == 0) continue;
             sb_append(out, ", ");
             cg_type(out, tm->params[j].type);
         }
@@ -229,7 +230,7 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
         case OP_MINUS:    sb_append(out, " - "); break;
         case OP_STAR:     sb_append(out, " * "); break;
         case OP_SLASH:    sb_append(out, " / "); break;
-        case OP_PERCENT:  sb_append(out, " %% "); break;
+        case OP_PERCENT:  sb_append(out, " % "); break;
         case OP_EQ_EQ:    sb_append(out, " == "); break;
         case OP_NE:       sb_append(out, " != "); break;
         case OP_LT:       sb_append(out, " < "); break;
@@ -563,7 +564,7 @@ static void cg_stmt(StrBuf *out, Stmt *s, int indent, const char *label_prefix) 
             MatchArm *arm = &s->data.match_stmt.arms[i];
             indent_n(out, indent + 1);
             if (i == 0) sb_append(out, "if (1)");
-            else sb_append(out, "else ");
+            else sb_append(out, "else if (1) ");
             sb_append(out, "{\n");
             /* Match body */
             cg_stmt(out, arm->body, indent + 2, pfx);
@@ -642,17 +643,6 @@ static void cg_fn_def(StrBuf *out, Stmt *s) {
     cg_label_counter = 0;
     const char *name = sanitize(fn->data.fn_stmt.name, cg_arena);
 
-    /* Emit struct/trait/enum defs that are nested */
-    for (int i = 0; i < cg_module->item_count; i++) {
-        Stmt *item = cg_module->items[i];
-        switch (item->base.kind) {
-        case STMT_STRUCT: cg_struct_def(out, item); break;
-        case STMT_ENUM:   cg_enum_def(out, item); break;
-        case STMT_TRAIT:  cg_trait_vtable(out, item); break;
-        default: break;
-        }
-    }
-
     /* Generate function signature */
     if (fn->data.fn_stmt.is_extern) sb_append(out, "extern ");
     /* Rune main → rune__main to avoid conflict with C main */
@@ -707,6 +697,8 @@ static void cg_preamble(StrBuf *out) {
     for (int i = 0; i < cg_module->item_count; i++) {
         Stmt *item = cg_module->items[i];
         if (item->base.kind == STMT_FN && !item->data.fn_stmt.is_extern) {
+            if (!item->data.fn_stmt.is_pub && strcmp(item->data.fn_stmt.name, "main") != 0)
+                sb_append(out, "static ");
             cg_type(out, item->data.fn_stmt.ret_type);
             sb_append(out, " ");
             if (strcmp(item->data.fn_stmt.name, "main") == 0)

@@ -1,0 +1,12 @@
+fn increment(x: i32) -> i32 {
+    return x + 1;
+}
+
+fn main() -> i32 {
+    let val = 41;
+    let result = increment(val);
+    if result == 42 {
+        return 0;
+    }
+    return 1;
+}

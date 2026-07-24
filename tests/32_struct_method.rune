@@ -1,0 +1,13 @@
+struct Rect {
+    width: i32,
+    height: i32,
+}
+
+fn main() -> i32 {
+    let r = Rect { width: 5, height: 10 };
+    let a = r.width * r.height;
+    if a == 50 {
+        return 0;
+    }
+    return 1;
+}

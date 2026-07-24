@@ -1,0 +1,7 @@
+trait Disposable {
+    fn dispose(self);
+}
+
+fn main() -> i32 {
+    return 0;
+}

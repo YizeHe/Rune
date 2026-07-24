@@ -1,0 +1,13 @@
+fn main() -> i32 {
+    let x = 10;
+    let mut result = 0;
+    if x > 5 {
+        result = 42;
+    } else {
+        result = 99;
+    }
+    if result == 42 {
+        return 0;
+    }
+    return 1;
+}

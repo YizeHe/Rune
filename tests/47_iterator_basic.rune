@@ -1,0 +1,11 @@
+fn map_fn(x: i32) -> i32 {
+    return x * 2;
+}
+
+fn main() -> i32 {
+    let result = map_fn(21);
+    if result == 42 {
+        return 0;
+    }
+    return 1;
+}

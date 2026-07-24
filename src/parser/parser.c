@@ -149,6 +149,7 @@ static bool expect_consume(Parser *p, TokenKind k, const char *msg) {
 
 static void expect_semi(Parser *p) {
     if (p->cur.kind == DL_SEMICOLON) { advance(p); return; }
+    if (p->cur.kind == DL_COMMA) { advance(p); return; }
     if (p->prev_had_newline) return;
     if (p->cur.kind == DL_RBRACE || p->cur.kind == TK_EOF) return;
     rune_error(p->cur.loc, "expected ';' or newline, got %s", token_kind_name(p->cur.kind));
@@ -469,8 +470,8 @@ static Expr *parse_atom(Parser *p) {
             return ev;
         }
 
-        /* Struct literal: Type { field: val, ... } */
-        if (p->cur.kind == DL_LBRACE) {
+        /* Struct literal: Type { field: val, ... } — only if no newline before { */
+        if (p->cur.kind == DL_LBRACE && !p->prev_had_newline) {
             advance(p);
             int fc = 0, fcap = 8;
             char **fnames = arena_alloc(p->arena, sizeof(char*) * fcap);

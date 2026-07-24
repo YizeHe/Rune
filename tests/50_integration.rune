@@ -1,0 +1,26 @@
+enum Option {
+    Some(i32),
+    None,
+}
+
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn factorial(n: i32) -> i32 {
+    if n <= 1 {
+        return 1;
+    }
+    return n * factorial(n - 1);
+}
+
+fn main() -> i32 {
+    let s = Option::Some(21);
+    let p = Point { x: 10, y: 20 };
+    let f = factorial(5);
+    if f == 120 {
+        return 0;
+    }
+    return 1;
+}

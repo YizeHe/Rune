@@ -1,0 +1,11 @@
+fn worker(id: i32) -> i32 {
+    return id;
+}
+
+fn main() -> i32 {
+    let result = worker(42);
+    if result == 42 {
+        return 0;
+    }
+    return 1;
+}

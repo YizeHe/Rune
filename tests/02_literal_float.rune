@@ -1,0 +1,7 @@
+fn main() -> i32 {
+    let x = 3.14;
+    if x > 3.0 {
+        return 0;
+    }
+    return 1;
+}

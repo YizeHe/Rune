@@ -1,0 +1,4 @@
+fn main() -> i32 {
+    let greeting = 42;
+    return greeting;
+}

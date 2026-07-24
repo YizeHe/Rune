@@ -674,6 +674,7 @@ static Token lex_token(Lexer *l) {
         case '}': { Token t = make_token(l, DL_RBRACE, 1); advance_one(l); return t; }
         case '[': { Token t = make_token(l, DL_LBRACKET, 1); advance_one(l); return t; }
         case ']': { Token t = make_token(l, DL_RBRACKET, 1); advance_one(l); return t; }
+        case ':': { Token t = make_token(l, OP_COLON, 1); advance_one(l); return t; }
         case ',': { Token t = make_token(l, DL_COMMA, 1); advance_one(l); return t; }
         case ';': { Token t = make_token(l, DL_SEMICOLON, 1); advance_one(l); return t; }
         default: {

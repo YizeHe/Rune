@@ -1,0 +1,9 @@
+fn main() -> i32 {
+    zone my_zone {
+        let x = 42;
+        if x == 42 {
+            return 0;
+        }
+    }
+    return 1;
+}
