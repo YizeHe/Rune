@@ -195,7 +195,7 @@ static int infix_prec(TokenKind k) {
         case OP_PLUS: case OP_MINUS:            return 11;
         case KW_AS:  case KW_IS:               return 12;
         case OP_STAR: case OP_SLASH: case OP_PERCENT: return 13;
-        default: return 0;
+        default: return -1;
     }
 }
 

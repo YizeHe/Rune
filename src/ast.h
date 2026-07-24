@@ -4,6 +4,7 @@
 #define RUNE_AST_H
 
 #include "rune_core.h"
+#include "token.h"
 
 /* Forward declarations */
 typedef struct AstNode AstNode;
@@ -53,7 +54,7 @@ typedef enum {
     TY_ARRAY, TY_MAP, TY_SLICE,
     TY_FN, TY_ENUM, TY_STRUCT, TY_TRAIT,
     TY_GENERIC, TY_TUPLE, TY_ERROR, TY_UNKNOWN,
-    TY_NULL,
+    TY_NULL, TY_SELF,
 } TypeKind;
 
 struct Type {

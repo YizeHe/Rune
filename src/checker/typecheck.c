@@ -1315,15 +1315,16 @@ static void check_stmt(Stmt *s) {
         Type *ret_type = s->data.fn_stmt.ret_type;
         if (!ret_type) ret_type = type_table_get_primitive(TY_VOID);
 
-        /* Build function type for registration */
-        Type **param_types = arena_alloc(checker.arena, sizeof(Type*) * pc);
-        for (int i = 0; i < pc; i++) {
-            param_types[i] = s->data.fn_stmt.params[i].type;
+        Type *fn_type = typecheck_lookup(fn_name);
+        if (!fn_type) {
+            /* Build function type for registration (if not registered in pass 1) */
+            Type **param_types = arena_alloc(checker.arena, sizeof(Type*) * pc);
+            for (int i = 0; i < pc; i++) {
+                param_types[i] = s->data.fn_stmt.params[i].type;
+            }
+            fn_type = make_fn_type(param_types, pc, ret_type);
+            typecheck_define(fn_name, fn_type, false, loc);
         }
-        Type *fn_type = make_fn_type(param_types, pc, ret_type);
-
-        /* Register function name in scope */
-        typecheck_define(fn_name, fn_type, false, loc);
 
         /* Check function body */
         if (s->data.fn_stmt.body) {

@@ -655,12 +655,22 @@ static void cg_fn_def(StrBuf *out, Stmt *s) {
 
     /* Generate function signature */
     if (fn->data.fn_stmt.is_extern) sb_append(out, "extern ");
-    if (fn->data.fn_stmt.is_pub) /* public = not static */ ;
-    else sb_append(out, "static ");
+    /* Rune main → rune__main to avoid conflict with C main */
+    if (strcmp(fn->data.fn_stmt.name, "main") == 0) {
+        /* Rune main is not static, will be called from C main wrapper */
+    } else if (fn->data.fn_stmt.is_pub) {
+        /* public = not static */
+    } else {
+        sb_append(out, "static ");
+    }
 
     cg_type(out, fn->data.fn_stmt.ret_type);
     sb_append(out, " ");
-    sb_append(out, name);
+    /* Rename Rune main to rune__main */
+    if (strcmp(name, "main") == 0)
+        sb_append(out, "rune__main");
+    else
+        sb_append(out, name);
     sb_append(out, "(");
     cg_params(out, fn->data.fn_stmt.params, fn->data.fn_stmt.param_count);
     sb_append(out, ") {\n");
@@ -699,7 +709,10 @@ static void cg_preamble(StrBuf *out) {
         if (item->base.kind == STMT_FN && !item->data.fn_stmt.is_extern) {
             cg_type(out, item->data.fn_stmt.ret_type);
             sb_append(out, " ");
-            sb_append(out, sanitize(item->data.fn_stmt.name, cg_arena));
+            if (strcmp(item->data.fn_stmt.name, "main") == 0)
+                sb_append(out, "rune__main");
+            else
+                sb_append(out, sanitize(item->data.fn_stmt.name, cg_arena));
             sb_append(out, "(");
             cg_params(out, item->data.fn_stmt.params, item->data.fn_stmt.param_count);
             sb_append(out, ");\n");
