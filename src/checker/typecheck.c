@@ -155,7 +155,8 @@ static Type *type_for_unary_op(TokenKind op, Type *operand_type, Expr *operand, 
 
     case OP_STAR: { /* dereference */
         if (operand_type->kind != TY_PTR && operand_type->kind != TY_REF &&
-            operand_type->kind != TY_MUT_REF && operand_type->kind != TY_OWNED) {
+            operand_type->kind != TY_MUT_REF && operand_type->kind != TY_OWNED &&
+            operand_type->kind != TY_BOX) {
             rune_error(loc, "cannot dereference non-pointer type '%s'",
                        type_to_string(operand_type));
             checker.error_count++;
@@ -400,7 +401,7 @@ static Type *check_expr(Expr *e) {
         /* Auto-deref: if obj is &T, &mut T, or owned T, look through it */
         Type *lookup_type = obj_type;
         if (lookup_type->kind == TY_REF || lookup_type->kind == TY_MUT_REF ||
-            lookup_type->kind == TY_OWNED) {
+            lookup_type->kind == TY_OWNED || lookup_type->kind == TY_BOX) {
             lookup_type = lookup_type->inner;
         }
 
@@ -929,6 +930,19 @@ static Type *check_expr(Expr *e) {
         Type *fallback = type_table_get_primitive(TY_VOID);
         e->base.resolved_type = fallback;
         return fallback;
+    }
+
+    /*=== Macro invocation expression ===*/
+    case EXPR_MACRO_INVOKE: {
+        /* Macro invocations should have been expanded before type checking.
+           If one remains, it means the macro expansion phase failed or didn't run. */
+        rune_error(loc, "macro '%s' was not expanded — expansion phase may have failed",
+                   e->data.macro_invoke_expr.name);
+        checker.error_count++;
+        Type *err = alloc_type_internal();
+        err->kind = TY_ERROR;
+        e->base.resolved_type = err;
+        return err;
     }
 
     default: {

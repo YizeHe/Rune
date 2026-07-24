@@ -75,6 +75,7 @@ void cg_type_cname(StrBuf *out, Type *t) {
     case TY_REF:    cg_type_cname(out, t->inner); sb_append(out, " const*"); break;
     case TY_MUT_REF: cg_type_cname(out, t->inner); sb_append(out, "*"); break;
     case TY_OWNED:  cg_type_cname(out, t->inner); sb_append(out, "*"); break;
+    case TY_BOX:    cg_type_cname(out, t->inner); sb_append(out, "*"); break;
     case TY_ARRAY:  cg_type_cname(out, t->inner); sb_append(out, "*"); break;
     case TY_SLICE:  sb_append(out, "RuneSlice"); break;
     case TY_MAP:    sb_append(out, "RuneMap*"); break;

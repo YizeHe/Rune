@@ -33,6 +33,7 @@ typedef enum {
     EXPR_ARRAY_LIT, EXPR_MAP_LIT, EXPR_STRUCT_LIT,
     EXPR_ENUM_VARIANT, EXPR_RANGE, EXPR_QUESTION,
     EXPR_AS, EXPR_IS, EXPR_NULL,
+    EXPR_MACRO_INVOKE,
 
     /* Patterns */
     PAT_WILD, PAT_IDENT, PAT_INT, PAT_FLOAT, PAT_STR,
@@ -50,7 +51,7 @@ typedef enum {
     TY_VOID, TY_BOOL, TY_I8, TY_I16, TY_I32, TY_I64,
     TY_U8, TY_U16, TY_U32, TY_U64,
     TY_F32, TY_F64, TY_STR, TY_CHAR, TY_USIZE,
-    TY_PTR, TY_REF, TY_MUT_REF, TY_OWNED,
+    TY_PTR, TY_REF, TY_MUT_REF, TY_OWNED, TY_BOX,
     TY_ARRAY, TY_MAP, TY_SLICE,
     TY_FN, TY_ENUM, TY_STRUCT, TY_TRAIT,
     TY_GENERIC, TY_TUPLE, TY_ERROR, TY_UNKNOWN,
@@ -226,6 +227,8 @@ struct Expr {
         struct { Expr *expr; Type *target_type; } as_expr;
         /* EXPR_IS */
         struct { Expr *expr; Type *check_type; } is_expr;
+        /* EXPR_MACRO_INVOKE */
+        struct { char *name; Expr **args; int arg_count; } macro_invoke_expr;
     } data;
 };
 

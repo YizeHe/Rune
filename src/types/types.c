@@ -279,6 +279,19 @@ Type *make_owned_type(Type *inner) {
     return t;
 }
 
+Type *make_box_type(Type *inner) {
+    Type *t = alloc_type();
+    t->kind  = TY_BOX;
+    t->inner = inner;
+    t->size  = 8;
+    t->align = 8;
+    t->is_copy = false;
+    t->needs_drop = true;  /* Box<T> needs heap free */
+    t->is_sync = false;
+    t->is_send = true;
+    return t;
+}
+
 Type *make_array_type(Type *inner, int64_t size) {
     Type *t = alloc_type();
     t->kind  = TY_ARRAY;
@@ -521,6 +534,7 @@ bool type_eq(Type *a, Type *b) {
     case TY_REF:
     case TY_MUT_REF:
     case TY_OWNED:
+    case TY_BOX:
         return type_eq(a->inner, b->inner);
 
     case TY_ARRAY:
@@ -572,7 +586,7 @@ bool type_is_assignable(Type *from, Type *to) {
     if (type_eq(from, to)) return true;
     if (from->kind == TY_ERROR || to->kind == TY_ERROR) return true;
     if (from->kind == TY_UNKNOWN || to->kind == TY_UNKNOWN) return true;
-    if (from->kind == TY_NULL) return to->kind == TY_PTR || to->kind == TY_OWNED;
+    if (from->kind == TY_NULL) return to->kind == TY_PTR || to->kind == TY_OWNED || to->kind == TY_BOX;
 
     /* Numeric widening */
     /* i8 -> i16 -> i32 -> i64 -> f32 -> f64 */
@@ -599,6 +613,11 @@ bool type_is_assignable(Type *from, Type *to) {
 
     /* owned T -> &T */
     if (from->kind == TY_OWNED && to->kind == TY_REF) {
+        return type_eq(from->inner, to->inner);
+    }
+
+    /* Box<T> -> &T (auto-deref) */
+    if (from->kind == TY_BOX && to->kind == TY_REF) {
         return type_eq(from->inner, to->inner);
     }
 
@@ -754,6 +773,12 @@ static void type_to_string_inner(StrBuf *sb, Type *t) {
         type_to_string_inner(sb, t->inner);
         break;
 
+    case TY_BOX:
+        sb_append(sb, "Box<");
+        type_to_string_inner(sb, t->inner);
+        sb_append(sb, ">");
+        break;
+
     case TY_ARRAY:
         sb_append(sb, "[");
         {
@@ -855,7 +880,8 @@ static Type *monomorphize_subst(Type *t, char **param_names, Type **arg_types, i
     case TY_PTR:
     case TY_REF:
     case TY_MUT_REF:
-    case TY_OWNED: {
+    case TY_OWNED:
+    case TY_BOX: {
         Type *new_inner = monomorphize_subst(t->inner, param_names, arg_types, count);
         if (new_inner == t->inner) return t; /* No change */
         switch (t->kind) {
@@ -863,6 +889,7 @@ static Type *monomorphize_subst(Type *t, char **param_names, Type **arg_types, i
         case TY_REF:     return make_ref_type(new_inner, false);
         case TY_MUT_REF: return make_ref_type(new_inner, true);
         case TY_OWNED:   return make_owned_type(new_inner);
+        case TY_BOX:     return make_box_type(new_inner);
         default: break;
         }
         break;
@@ -1013,7 +1040,7 @@ Type *type_monomorphize(Type *generic_type, Type **arg_types, int arg_count) {
         }
         if (strcmp(generic_type->name, "Box") == 0 && arg_count == 1) {
             Type *t = alloc_type();
-            t->kind = TY_OWNED;
+            t->kind = TY_BOX;
             t->name = name;
             t->inner = arg_types[0];
             t->size = 8;

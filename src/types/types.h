@@ -18,6 +18,7 @@ Type   *make_primitive_type(TypeKind kind);
 Type   *make_ptr_type(Type *inner);
 Type   *make_ref_type(Type *inner, bool is_mut);
 Type   *make_owned_type(Type *inner);
+Type   *make_box_type(Type *inner);
 Type   *make_array_type(Type *inner, int64_t size);
 Type   *make_slice_type(Type *inner);
 Type   *make_map_type(Type *key, Type *val);
