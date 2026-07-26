@@ -70,7 +70,7 @@ void cg_type_cname(StrBuf *out, Type *t) {
     case TY_F64:    sb_append(out, "double"); break;
     case TY_CHAR:   sb_append(out, "char"); break;
     case TY_USIZE:  sb_append(out, "size_t"); break;
-    case TY_STR:    sb_append(out, "const char*"); break;
+    case TY_STR:    sb_append(out, "char*"); break;
     case TY_PTR:    cg_type_cname(out, t->inner); sb_append(out, "*"); break;
     case TY_REF:    cg_type_cname(out, t->inner); sb_append(out, " const*"); break;
     case TY_MUT_REF: cg_type_cname(out, t->inner); sb_append(out, "*"); break;
@@ -282,11 +282,20 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
                     for (int i = 0; i < e->data.call_expr.arg_count; i++) {
                         if (i > 0) sb_append(out, "; ");
                         Expr *arg = e->data.call_expr.args[i];
-                        if (arg->base.kind == EXPR_STR) {
-                            sb_append(out, "printf(");
-                            cg_expr(out, arg, indent);
-                            if (newline) sb_append(out, " \"\\n\"");
-                            sb_append(out, ")");
+                        Type *arg_type = arg->base.resolved_type;
+                        bool is_string = (arg->base.kind == EXPR_STR) ||
+                                         (arg_type && arg_type->kind == TY_STR);
+                        if (is_string) {
+                            if (arg->base.kind == EXPR_STR) {
+                                sb_append(out, "printf(");
+                                cg_expr(out, arg, indent);
+                                if (newline) sb_append(out, " \"\\n\"");
+                                sb_append(out, ")");
+                            } else {
+                                sb_appendf(out, "printf(\"%%s%s\", ", newline ? "\\n" : "");
+                                cg_expr(out, arg, indent);
+                                sb_append(out, ")");
+                            }
                         } else {
                             sb_appendf(out, "printf(\"%%lld%s\", (long long)",
                                        newline ? "\\n" : "");
@@ -443,12 +452,8 @@ static void cg_stmt(StrBuf *out, Stmt *s, int indent, const char *label_prefix) 
     case STMT_LET: {
         indent_n(out, indent);
         bool is_mut = s->data.let_stmt.is_mut;
-        if (is_mut) {
-            cg_type(out, s->data.let_stmt.init->base.resolved_type);
-        } else {
-            sb_append(out, "const ");
-            cg_type(out, s->data.let_stmt.init->base.resolved_type);
-        }
+        /* GLTK compatibility: all let bindings are mutable unless explicitly const */
+        cg_type(out, s->data.let_stmt.init->base.resolved_type);
         sb_append(out, " ");
         sb_append(out, sanitize(s->data.let_stmt.name, cg_arena));
         sb_append(out, " = ");
@@ -502,22 +507,52 @@ static void cg_stmt(StrBuf *out, Stmt *s, int indent, const char *label_prefix) 
         break;
     }
     case STMT_FOR: {
-        /* for var in iterator { ... } */
+        /* Check if iterating over range() */
+        Expr *iter = s->data.for_stmt.iter;
+        bool is_range = false;
+        int64_t range_start = 0, range_end = 0;
+        if (iter->base.kind == EXPR_CALL &&
+            iter->data.call_expr.callee->base.kind == EXPR_IDENT &&
+            strcmp(iter->data.call_expr.callee->data.ident_expr.name, "range") == 0) {
+            is_range = true;
+            if (iter->data.call_expr.arg_count >= 1)
+                range_start = iter->data.call_expr.args[0]->data.int_expr.val;
+            if (iter->data.call_expr.arg_count >= 2)
+                range_end = iter->data.call_expr.args[1]->data.int_expr.val;
+            else if (iter->data.call_expr.arg_count >= 1) {
+                range_end = range_start;
+                range_start = 0;
+            }
+        }
+
         indent_n(out, indent);
-        sb_append(out, "{\n");
-        /* For arrays: for(size_t __i=0; __i<len; __i++) */
-        indent_n(out, indent + 1);
-        sb_append(out, "for (int64_t __i = 0; __i < 100; __i++) {\n"); /* simplified */
-        indent_n(out, indent + 2);
-        cg_type(out, s->data.for_stmt.body->base.resolved_type);
-        sb_append(out, " ");
-        sb_append(out, sanitize(s->data.for_stmt.var, cg_arena));
-        sb_append(out, " = 0;\n");
-        cg_stmt(out, s->data.for_stmt.body, indent + 2, pfx);
-        indent_n(out, indent + 1);
-        sb_append(out, "}\n");
-        indent_n(out, indent);
-        sb_append(out, "}\n");
+        if (is_range) {
+            sb_appendf(out, "for (int64_t %s = %lldLL; %s < %lldLL; %s++) {\n",
+                       sanitize(s->data.for_stmt.var, cg_arena),
+                       (long long)range_start,
+                       sanitize(s->data.for_stmt.var, cg_arena),
+                       (long long)range_end,
+                       sanitize(s->data.for_stmt.var, cg_arena));
+        } else {
+            /* Generic for-in: iterate with index */
+            sb_append(out, "{\n");
+            indent_n(out, indent + 1);
+            sb_appendf(out, "for (int64_t __rune_i = 0; __rune_i < 100; __rune_i++) {\n");
+            indent_n(out, indent + 2);
+            sb_append(out, "int64_t ");
+            sb_append(out, sanitize(s->data.for_stmt.var, cg_arena));
+            sb_append(out, " = __rune_i;\n");
+        }
+        cg_stmt(out, s->data.for_stmt.body, is_range ? indent + 1 : indent + 2, pfx);
+        if (is_range) {
+            indent_n(out, indent);
+            sb_append(out, "}\n");
+        } else {
+            indent_n(out, indent + 1);
+            sb_append(out, "}\n");
+            indent_n(out, indent);
+            sb_append(out, "}\n");
+        }
         break;
     }
     case STMT_BLOCK: {

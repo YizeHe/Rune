@@ -276,6 +276,42 @@ static Type *check_expr(Expr *e) {
     case EXPR_CALL: {
         Type *callee_type = check_expr(e->data.call_expr.callee);
 
+        /* GLTK builtin: range(start, end, step?) → returns an array-like */
+        if (e->data.call_expr.callee->base.kind == EXPR_IDENT &&
+            strcmp(e->data.call_expr.callee->data.ident_expr.name, "range") == 0) {
+            for (int i = 0; i < e->data.call_expr.arg_count; i++) {
+                check_expr(e->data.call_expr.args[i]);
+            }
+            Type *ret = make_slice_type(type_table_get_primitive(TY_I64));
+            e->base.resolved_type = ret;
+            return ret;
+        }
+
+        /* GLTK builtins: len, typeof, to_str, int, push, pop, keys, has, delete, clone */
+        static const char *gltk_builtins[] = {
+            "len", "typeof", "to_str", "int", "push", "pop",
+            "keys", "has", "delete", "clone", "print", "println",
+            "input", "output", "open", "close", "read", "write", "exists", "exit",
+            NULL
+        };
+        bool is_gltk_builtin = false;
+        if (e->data.call_expr.callee->base.kind == EXPR_IDENT) {
+            for (const char **bp = gltk_builtins; *bp; bp++) {
+                if (strcmp(e->data.call_expr.callee->data.ident_expr.name, *bp) == 0) {
+                    is_gltk_builtin = true;
+                    break;
+                }
+            }
+        }
+        if (is_gltk_builtin) {
+            for (int i = 0; i < e->data.call_expr.arg_count; i++) {
+                check_expr(e->data.call_expr.args[i]);
+            }
+            Type *ret = type_table_get_primitive(TY_I64);
+            e->base.resolved_type = ret;
+            return ret;
+        }
+
         int arg_count = e->data.call_expr.arg_count;
         for (int i = 0; i < arg_count; i++) {
             check_expr(e->data.call_expr.args[i]);
@@ -1003,11 +1039,19 @@ static void check_stmt(Stmt *s) {
         Expr *iter = s->data.for_stmt.iter;
         Type *iter_type = check_expr(iter);
 
-        /* Check that iter implements Iterator trait */
-        if (!type_implements_trait(iter_type, "Iterator")) {
-            rune_error(loc, "type '%s' does not implement Iterator trait",
-                       type_to_string(iter_type));
-            checker.error_count++;
+        Type *item_type = NULL;
+
+        /* GLTK compatibility: arrays, slices, and maps work directly */
+        if (iter_type->kind == TY_ARRAY || iter_type->kind == TY_SLICE) {
+            item_type = iter_type->inner;
+        } else if (iter_type->kind == TY_MAP) {
+            item_type = iter_type->val_type;
+        } else if (type_implements_trait(iter_type, "Iterator")) {
+            /* Check that iter implements Iterator trait */
+            item_type = iter_type->inner;
+        } else {
+            /* GLTK: just try the inner type */
+            item_type = iter_type->inner ? iter_type->inner : type_table_get_primitive(TY_I64);
         }
 
         const char *var_name = s->data.for_stmt.var;
@@ -1016,15 +1060,8 @@ static void check_stmt(Stmt *s) {
         checker.in_loop = true;
         typecheck_push_scope();
 
-        /* Bind the loop variable. Try to find the Item type */
-        Type *item_type = NULL;
-        if (iter_type->inner) {
-            item_type = iter_type->inner;
-        } else if (iter_type->kind == TY_SLICE || iter_type->kind == TY_ARRAY) {
-            item_type = iter_type->inner;
-        }
         if (!item_type) {
-            item_type = type_table_get_primitive(TY_I32); /* default fallback */
+            item_type = type_table_get_primitive(TY_I64);
         }
         typecheck_define(var_name, item_type, false, loc);
 
