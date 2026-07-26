@@ -593,8 +593,57 @@ static Expr *parse_atom(Parser *p) {
         return inner;
     }
 
-    /* Block expression: { stmt* [expr] } */
+    /* Block expression or Map literal: { stmt* [expr] } or { key: val, ... } */
     case DL_LBRACE: {
+        /* Peek to distinguish map literal { key: val } from block { stmt } */
+        Token peek_tok = lexer_peek(p->lexer);
+        if (peek_tok.kind == TK_IDENT || peek_tok.kind == TK_STR_LIT) {
+            Token peek2 = lexer_peek2(p->lexer);
+            if (peek2.kind == OP_COLON || peek2.kind == DL_COMMA) {
+                /* Map literal: { key: val, ... } */
+                advance(p); /* consume '{' */
+                int mc = 0, mcap = 8;
+                Expr **keys = arena_alloc(p->arena, sizeof(Expr*) * mcap);
+                Expr **vals = arena_alloc(p->arena, sizeof(Expr*) * mcap);
+
+                if (p->cur.kind != DL_RBRACE) {
+                    do {
+                        if (mc >= mcap) {
+                            mcap *= 2;
+                            Expr **nk = arena_alloc(p->arena, sizeof(Expr*) * mcap);
+                            Expr **nv = arena_alloc(p->arena, sizeof(Expr*) * mcap);
+                            memcpy(nk, keys, sizeof(Expr*) * mc);
+                            memcpy(nv, vals, sizeof(Expr*) * mc);
+                            keys = nk; vals = nv;
+                        }
+                        /* Key: identifier or string */
+                        if (p->cur.kind == TK_IDENT) {
+                            keys[mc] = new_expr(p->arena, EXPR_STR, p->cur.loc);
+                            keys[mc]->data.str_expr.val = arena_strdup(p->arena, p->cur.value.str_val);
+                            advance(p);
+                        } else if (p->cur.kind == TK_STR_LIT) {
+                            keys[mc] = new_expr(p->arena, EXPR_STR, p->cur.loc);
+                            keys[mc]->data.str_expr.val = arena_strdup(p->arena, p->cur.value.str_val);
+                            advance(p);
+                        } else {
+                            rune_error(p->cur.loc, "expected map key, got %s", token_kind_name(p->cur.kind));
+                            break;
+                        }
+                        consume_colon(p);
+                        vals[mc] = parse_expr(p);
+                        mc++;
+                    } while (consume(p, DL_COMMA));
+                }
+                expect_consume(p, DL_RBRACE, "'}' after map literal");
+
+                Expr *me = new_expr(p->arena, EXPR_MAP_LIT, loc);
+                me->data.map_lit.keys = keys;
+                me->data.map_lit.vals = vals;
+                me->data.map_lit.count = mc;
+                return me;
+            }
+        }
+        /* Plain block */
         Stmt *block = parse_block(p);
         Expr *be = new_expr(p->arena, EXPR_BLOCK, loc);
         be->data.block_expr.stmts = block->data.block_stmt.stmts;
