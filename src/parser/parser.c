@@ -57,6 +57,13 @@ static Stmt     *parse_extern_block(Parser *p);
 static Stmt     *parse_derive_attr(Parser *p);
 static Stmt     *parse_macro_def(Parser *p);
 
+/* GLTK compatibility parsing */
+static Stmt     *parse_switch_stmt(Parser *p);
+static Stmt     *parse_throw_stmt(Parser *p);
+static Stmt     *parse_break_stmt(Parser *p);
+static Stmt     *parse_continue_stmt(Parser *p);
+static Stmt     *parse_gltk_try_stmt(Parser *p);
+
 static Expr     *parse_expr(Parser *p);
 static Expr     *parse_precedence(Parser *p, int min_prec);
 static Expr     *parse_prefix(Parser *p);
@@ -117,6 +124,9 @@ static void advance(Parser *p) {
     p->prev_had_newline = false;
     for (;;) {
         Token t = lexer_next(p->lexer);
+        if (t.has_newline_before) {
+            p->prev_had_newline = true;
+        }
         if (t.kind == TK_NEWLINE) {
             p->prev_had_newline = true;
             continue;
@@ -183,19 +193,20 @@ static void sync(Parser *p) {
 static int infix_prec(TokenKind k) {
     switch (k) {
         case OP_EQ:         return 1;
-        case OP_DOT_DOT:    return 2;
-        case OP_OR:         return 3;
-        case OP_AND:        return 4;
-        case OP_BIT_OR:     return 5;
-        case OP_BIT_XOR:    return 6;
-        case OP_BIT_AND:    return 7;
-        case OP_EQ_EQ: case OP_NE:             return 8;
+        case OP_QUESTION:   return 2;
+        case OP_DOT_DOT:    return 3;
+        case OP_OR:         return 4;
+        case OP_AND:        return 5;
+        case OP_BIT_OR:     return 6;
+        case OP_BIT_XOR:    return 7;
+        case OP_BIT_AND:    return 8;
+        case OP_EQ_EQ: case OP_NE:             return 9;
         case OP_LT:  case OP_LE:
-        case OP_GT:  case OP_GE:               return 9;
-        case OP_SHL: case OP_SHR:              return 10;
-        case OP_PLUS: case OP_MINUS:            return 11;
-        case KW_AS:  case KW_IS:               return 12;
-        case OP_STAR: case OP_SLASH: case OP_PERCENT: return 13;
+        case OP_GT:  case OP_GE:               return 10;
+        case OP_SHL: case OP_SHR:              return 11;
+        case OP_PLUS: case OP_MINUS:            return 12;
+        case KW_AS:  case KW_IS:               return 13;
+        case OP_STAR: case OP_SLASH: case OP_PERCENT: return 14;
         default: return -1;
     }
 }
@@ -219,6 +230,21 @@ static Expr *parse_precedence(Parser *p, int min_prec) {
         TokenKind op = p->cur.kind;
         int prec = infix_prec(op);
         if (prec < min_prec) break;
+
+        if (op == OP_QUESTION) {
+            /* Ternary: cond ? then_expr : else_expr */
+            SrcLoc loc = p->cur.loc;
+            advance(p); /* consume '?' */
+            Expr *then_expr = parse_expr(p);
+            expect_consume(p, OP_COLON, "':' in ternary expression");
+            Expr *else_expr = parse_precedence(p, prec);
+            Expr *tern = new_expr(p->arena, EXPR_IF, loc);
+            tern->data.if_expr.cond = left;
+            tern->data.if_expr.then_expr = then_expr;
+            tern->data.if_expr.else_expr = else_expr;
+            left = tern;
+            continue;
+        }
 
         if (op == KW_AS || op == KW_IS) {
             bool is_as = (op == KW_AS);
@@ -1076,7 +1102,11 @@ static Stmt *parse_stmt(Parser *p) {
     case KW_TRIVIAL_ZONE:  return parse_zone_stmt(p, STMT_TRIVIAL_ZONE);
     case KW_SPAWN:     return parse_spawn_stmt(p);
     case KW_SELECT:    return parse_select_stmt(p);
-    case KW_TRY:       return parse_try_stmt(p);
+    case KW_TRY:       return parse_gltk_try_stmt(p);
+    case KW_SWITCH:    return parse_switch_stmt(p);
+    case KW_BREAK:     return parse_break_stmt(p);
+    case KW_CONTINUE:  return parse_continue_stmt(p);
+    case KW_THROW:     return parse_throw_stmt(p);
     case DL_LBRACE:    return parse_block(p);
     case DL_SEMICOLON: advance(p); return NULL;
     default:           return parse_expr_stmt(p);
@@ -1300,6 +1330,112 @@ static Stmt *parse_try_stmt(Parser *p) {
     return s;
 }
 
+/*=== GLTK compatibility: switch/case/default ===*/
+static Stmt *parse_switch_stmt(Parser *p) {
+    SrcLoc loc = p->cur.loc;
+    advance(p); /* 'switch' */
+    Expr *tag = parse_expr(p);
+    expect_consume(p, DL_LBRACE, "'{' after switch expr");
+
+    int cc = 0, ccap = 4;
+    SwitchCase *cases = arena_alloc(p->arena, sizeof(SwitchCase) * ccap);
+    Stmt *default_body = NULL;
+
+    while (p->cur.kind != DL_RBRACE && p->cur.kind != TK_EOF) {
+        if (p->cur.kind == KW_DEFAULT) {
+            advance(p);
+            expect_consume(p, OP_COLON, "':' after default");
+            default_body = parse_block(p);
+        } else if (p->cur.kind == KW_CASE) {
+            advance(p);
+            if (cc >= ccap) { ccap *= 2; SwitchCase *nc = arena_alloc(p->arena, sizeof(SwitchCase) * ccap); memcpy(nc, cases, sizeof(SwitchCase) * cc); cases = nc; }
+            memset(&cases[cc], 0, sizeof(SwitchCase));
+
+            /* Parse case values: case val1, val2, val3: */
+            int vc = 0, vcap = 4;
+            Expr **vals = arena_alloc(p->arena, sizeof(Expr*) * vcap);
+            do {
+                if (vc >= vcap) { vcap *= 2; Expr **nv = arena_alloc(p->arena, sizeof(Expr*) * vcap); memcpy(nv, vals, sizeof(Expr*) * vc); vals = nv; }
+                vals[vc++] = parse_expr(p);
+            } while (consume(p, DL_COMMA));
+            expect_consume(p, OP_COLON, "':' after case values");
+
+            cases[cc].values = vals;
+            cases[cc].value_count = vc;
+            cases[cc].body = parse_block(p);
+            cc++;
+        } else {
+            rune_error(p->cur.loc, "expected 'case' or 'default' in switch");
+            advance(p);
+        }
+    }
+    expect_consume(p, DL_RBRACE, "'}' after switch body");
+
+    Stmt *s = new_stmt(p->arena, STMT_SWITCH, loc);
+    s->data.switch_stmt.tag = tag;
+    s->data.switch_stmt.cases = cases;
+    s->data.switch_stmt.case_count = cc;
+    s->data.switch_stmt.default_body = default_body;
+    return s;
+}
+
+/*=== GLTK compatibility: break ===*/
+static Stmt *parse_break_stmt(Parser *p) {
+    SrcLoc loc = p->cur.loc;
+    advance(p); /* 'break' */
+    expect_semi(p);
+    Stmt *s = new_stmt(p->arena, STMT_BREAK, loc);
+    return s;
+}
+
+/*=== GLTK compatibility: continue ===*/
+static Stmt *parse_continue_stmt(Parser *p) {
+    SrcLoc loc = p->cur.loc;
+    advance(p); /* 'continue' */
+    expect_semi(p);
+    Stmt *s = new_stmt(p->arena, STMT_CONTINUE, loc);
+    return s;
+}
+
+/*=== GLTK compatibility: throw ===*/
+static Stmt *parse_throw_stmt(Parser *p) {
+    SrcLoc loc = p->cur.loc;
+    advance(p); /* 'throw' */
+    Expr *value = parse_expr(p);
+    expect_semi(p);
+    Stmt *s = new_stmt(p->arena, STMT_THROW, loc);
+    s->data.throw_stmt.value = value;
+    return s;
+}
+
+/*=== GLTK compatibility: try/catch (single catch) ===*/
+static Stmt *parse_gltk_try_stmt(Parser *p) {
+    SrcLoc loc = p->cur.loc;
+    advance(p); /* 'try' */
+    Stmt *body = parse_block(p);
+
+    int cc = 0, ccap = 2;
+    CatchArm *catches = arena_alloc(p->arena, sizeof(CatchArm) * ccap);
+
+    while (p->cur.kind == KW_CATCH) {
+        advance(p); /* 'catch' */
+        if (cc >= ccap) { ccap *= 2; CatchArm *nc = arena_alloc(p->arena, sizeof(CatchArm) * ccap); memcpy(nc, catches, sizeof(CatchArm) * cc); catches = nc; }
+        memset(&catches[cc], 0, sizeof(CatchArm));
+        if (p->cur.kind == TK_IDENT) {
+            catches[cc].bind_name = arena_strdup(p->arena, p->cur.value.str_val);
+            advance(p);
+        }
+        catches[cc].body = parse_block(p);
+        cc++;
+    }
+
+    Stmt *s = new_stmt(p->arena, STMT_TRY, loc);
+    s->data.try_stmt.body = body;
+    s->data.try_stmt.catches = catches;
+    s->data.try_stmt.catch_count = cc;
+    return s;
+}
+
 static Stmt *parse_block(Parser *p) {
     SrcLoc loc = p->cur.loc;
     expect_consume(p, DL_LBRACE, "'{'");
@@ -1358,8 +1494,10 @@ static FnParam *parse_fn_params(Parser *p, int *out_count) {
                 }
                 fp->name = arena_strdup(p->arena, p->cur.value.str_val);
                 advance(p);
-                consume_colon(p);
-                fp->type = parse_type(p);
+                /* Type annotation is optional for GLTK compatibility */
+                if (consume_colon(p)) {
+                    fp->type = parse_type(p);
+                }
                 if (consume(p, OP_EQ)) { fp->has_default = true; fp->default_val = parse_expr(p); }
             }
             pc++;
@@ -1824,25 +1962,31 @@ static Stmt *parse_import_stmt(Parser *p) {
     char *alias = NULL;
 
     if (p->cur.kind == TK_STR_LIT) {
+        /* Path import: import "path/to/lib.glk" [as alias] */
         path = arena_strdup(p->arena, p->cur.value.str_val);
         advance(p);
+        if (p->cur.kind == KW_AS) {
+            advance(p);
+            if (p->cur.kind == TK_IDENT) { alias = arena_strdup(p->arena, p->cur.value.str_val); advance(p); }
+        }
     } else if (p->cur.kind == TK_IDENT) {
+        /* Bare import: import out, fs, json  — comma separated native modules */
         StrBuf sb; sb_init(&sb);
         while (p->cur.kind == TK_IDENT) {
-            if (sb.len > 0) sb_append_char(&sb, '.');
+            if (sb.len > 0) sb_append_char(&sb, ',');
             sb_append(&sb, p->cur.value.str_val);
             advance(p);
-            if (p->cur.kind == OP_DOT) { sb_append_char(&sb, '.'); advance(p); }
+            if (p->cur.kind == DL_COMMA) {
+                sb_append_char(&sb, ',');
+                advance(p);
+            } else {
+                break;
+            }
         }
         path = arena_strdup(p->arena, sb.data);
         sb_free(&sb);
     } else {
         rune_error(p->cur.loc, "expected import path"); sync(p); return NULL;
-    }
-
-    if (p->cur.kind == KW_AS) {
-        advance(p);
-        if (p->cur.kind == TK_IDENT) { alias = arena_strdup(p->arena, p->cur.value.str_val); advance(p); }
     }
     expect_semi(p);
 

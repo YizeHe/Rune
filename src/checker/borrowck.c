@@ -576,8 +576,8 @@ static void borrowck_stmt(Stmt *s) {
 
         /* Define parameters */
         for (int i = 0; i < s->data.fn_stmt.param_count; i++) {
-            borrowck_define_var(s->data.fn_stmt.params[i].name,
-                                s->data.fn_stmt.params[i].type->loc);
+            SrcLoc ploc = s->data.fn_stmt.params[i].type ? s->data.fn_stmt.params[i].type->loc : s->base.loc;
+            borrowck_define_var(s->data.fn_stmt.params[i].name, ploc);
         }
 
         borrowck_stmt(s->data.fn_stmt.body);

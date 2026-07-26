@@ -38,6 +38,13 @@ void std_io_println(const char *fmt, ...) {
     fflush(stdout);
 }
 
+/* GLTK-compatible print: prints each argument with type dispatching */
+void rune_gltk_print(const char *s, ...) {
+    if (!s) return;
+    /* For now, just print as string */
+    printf("%s\n", s);
+}
+
 char *std_fs_read_all(const char *path, size_t *len) {
     if (len) *len = 0;
 

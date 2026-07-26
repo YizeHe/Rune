@@ -70,7 +70,7 @@ void cg_type_cname(StrBuf *out, Type *t) {
     case TY_F64:    sb_append(out, "double"); break;
     case TY_CHAR:   sb_append(out, "char"); break;
     case TY_USIZE:  sb_append(out, "size_t"); break;
-    case TY_STR:    sb_append(out, "RuneString"); break;
+    case TY_STR:    sb_append(out, "const char*"); break;
     case TY_PTR:    cg_type_cname(out, t->inner); sb_append(out, "*"); break;
     case TY_REF:    cg_type_cname(out, t->inner); sb_append(out, " const*"); break;
     case TY_MUT_REF: cg_type_cname(out, t->inner); sb_append(out, "*"); break;
@@ -107,7 +107,11 @@ void cg_type(StrBuf *out, Type *t) { cg_type_cname(out, t); }
 static void cg_params(StrBuf *out, FnParam *params, int count) {
     for (int i = 0; i < count; i++) {
         if (i > 0) sb_append(out, ", ");
-        cg_type(out, params[i].type);
+        if (params[i].type) {
+            cg_type(out, params[i].type);
+        } else {
+            sb_append(out, "int64_t"); /* GLTK: default param type */
+        }
         sb_append(out, " ");
         sb_append(out, sanitize(params[i].name, cg_arena));
     }
@@ -197,7 +201,7 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
         sb_appendf(out, "%.16g", e->data.float_expr.val);
         break;
     case EXPR_STR:
-        sb_append(out, "rune_string_new(\"");
+        sb_append(out, "\"");
         /* Escape the string */
         for (char *p = e->data.str_expr.val; *p; p++) {
             switch (*p) {
@@ -209,7 +213,7 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
             default:   sb_append_char(out, *p); break;
             }
         }
-        sb_append(out, "\")");
+        sb_append(out, "\"");
         break;
     case EXPR_CHAR:
         sb_appendf(out, "'%c'", e->data.char_expr.val);
@@ -266,6 +270,39 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
         break;
     }
     case EXPR_CALL: {
+        /* GLTK special: out.println(...) / out.print(...) → printf */
+        bool handled = false;
+        if (e->data.call_expr.callee->base.kind == EXPR_DOT) {
+            Expr *dot = e->data.call_expr.callee;
+            if (dot->data.dot_expr.object->base.kind == EXPR_IDENT &&
+                strcmp(dot->data.dot_expr.object->data.ident_expr.name, "out") == 0) {
+                bool newline = (strcmp(dot->data.dot_expr.member, "println") == 0);
+                if (newline || strcmp(dot->data.dot_expr.member, "print") == 0) {
+                    handled = true;
+                    for (int i = 0; i < e->data.call_expr.arg_count; i++) {
+                        if (i > 0) sb_append(out, "; ");
+                        Expr *arg = e->data.call_expr.args[i];
+                        if (arg->base.kind == EXPR_STR) {
+                            sb_append(out, "printf(");
+                            cg_expr(out, arg, indent);
+                            if (newline) sb_append(out, " \"\\n\"");
+                            sb_append(out, ")");
+                        } else {
+                            sb_appendf(out, "printf(\"%%lld%s\", (long long)",
+                                       newline ? "\\n" : "");
+                            sb_append(out, "(");
+                            cg_expr(out, arg, indent);
+                            sb_append(out, "))");
+                        }
+                    }
+                    if (e->data.call_expr.arg_count == 0) {
+                        if (newline) sb_append(out, "printf(\"\\n\")");
+                        else sb_append(out, "((void)0)");
+                    }
+                }
+            }
+        }
+        if (handled) break; /* skip normal call codegen */
         cg_expr(out, e->data.call_expr.callee, indent);
         sb_append(out, "(");
         for (int i = 0; i < e->data.call_expr.arg_count; i++) {
@@ -589,6 +626,59 @@ static void cg_stmt(StrBuf *out, Stmt *s, int indent, const char *label_prefix) 
     case STMT_IMPORT:
         /* Handled at top level */
         break;
+    case STMT_BREAK:
+        indent_n(out, indent);
+        sb_append(out, "break;\n");
+        break;
+    case STMT_CONTINUE:
+        indent_n(out, indent);
+        sb_append(out, "continue;\n");
+        break;
+    case STMT_THROW: {
+        indent_n(out, indent);
+        sb_append(out, "rune_panic(");
+        if (s->data.throw_stmt.value) {
+            cg_expr(out, s->data.throw_stmt.value, indent);
+        } else {
+            sb_append(out, "\"throw\"");
+        }
+        sb_append(out, ");\n");
+        break;
+    }
+    case STMT_SWITCH: {
+        indent_n(out, indent);
+        sb_append(out, "{\n");
+        indent_n(out, indent + 1);
+        sb_append(out, "__auto_type __rune_switch_val = ");
+        cg_expr(out, s->data.switch_stmt.tag, indent);
+        sb_append(out, ";\n");
+        for (int i = 0; i < s->data.switch_stmt.case_count; i++) {
+            SwitchCase *sc = &s->data.switch_stmt.cases[i];
+            indent_n(out, indent + 1);
+            if (i == 0) sb_append(out, "if (0) ;\n");
+            indent_n(out, indent + 1);
+            sb_append(out, "else if (");
+            for (int j = 0; j < sc->value_count; j++) {
+                if (j > 0) sb_append(out, " || ");
+                sb_append(out, "__rune_switch_val == ");
+                cg_expr(out, sc->values[j], indent);
+            }
+            sb_append(out, ") {\n");
+            cg_stmt(out, sc->body, indent + 2, pfx);
+            indent_n(out, indent + 1);
+            sb_append(out, "}\n");
+        }
+        if (s->data.switch_stmt.default_body) {
+            indent_n(out, indent + 1);
+            sb_append(out, "else {\n");
+            cg_stmt(out, s->data.switch_stmt.default_body, indent + 2, pfx);
+            indent_n(out, indent + 1);
+            sb_append(out, "}\n");
+        }
+        indent_n(out, indent);
+        sb_append(out, "}\n");
+        break;
+    }
     case STMT_EXTERN_BLOCK:
         /* C declarations — emit as-is */
         for (int i = 0; i < s->data.extern_block.count; i++) {
@@ -655,7 +745,11 @@ static void cg_fn_def(StrBuf *out, Stmt *s) {
         sb_append(out, "static ");
     }
 
-    cg_type(out, fn->data.fn_stmt.ret_type);
+    if (fn->data.fn_stmt.ret_type) {
+        cg_type(out, fn->data.fn_stmt.ret_type);
+    } else {
+        sb_append(out, "int64_t"); /* GLTK: default return type */
+    }
     sb_append(out, " ");
     /* Rename Rune main to rune__main */
     if (strcmp(name, "main") == 0)
@@ -700,7 +794,11 @@ static void cg_preamble(StrBuf *out) {
         if (item->base.kind == STMT_FN && !item->data.fn_stmt.is_extern) {
             if (!item->data.fn_stmt.is_pub && strcmp(item->data.fn_stmt.name, "main") != 0)
                 sb_append(out, "static ");
-            cg_type(out, item->data.fn_stmt.ret_type);
+            if (item->data.fn_stmt.ret_type) {
+                cg_type(out, item->data.fn_stmt.ret_type);
+            } else {
+                sb_append(out, "int64_t"); /* GLTK: default */
+            }
             sb_append(out, " ");
             if (strcmp(item->data.fn_stmt.name, "main") == 0)
                 sb_append(out, "rune__main");
@@ -766,7 +864,7 @@ int codegen_module(Module *mod, const char *output_path, CompileFlags *flags) {
     if (has_main) {
         sb_append(&out, "int main(int argc, char **argv) {\n");
         sb_append(&out, "    rune_rt_init();\n");
-        sb_append(&out, "    int __rune_result = rune__main(argc, argv);\n");
+        sb_append(&out, "    int __rune_result = (int)rune__main(argc);\n");
         sb_append(&out, "    rune_rt_cleanup();\n");
         sb_append(&out, "    return __rune_result;\n");
         sb_append(&out, "}\n");

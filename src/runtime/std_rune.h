@@ -203,4 +203,10 @@ int64_t time_now_ms(void);
 /* Unrecoverable error — prints message and aborts. */
 void rune_panic(const char *msg);
 
+/*=== GLTK Compatibility ===*/
+
+/* GLTK-style print with automatic type detection.
+   Accepts variable number of arguments (currently just prints them). */
+void rune_gltk_print(const char *s, ...);
+
 #endif /* RUNE_STD_H */

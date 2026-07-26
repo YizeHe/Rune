@@ -33,6 +33,11 @@ typedef enum {
     KW_RESOURCE_ZONE, KW_TRIVIAL_ZONE,
     KW_AS, KW_IS,
 
+    /* GLTK compatibility keywords */
+    KW_SWITCH, KW_CASE, KW_DEFAULT,
+    KW_BREAK, KW_CONTINUE,
+    KW_THROW,
+
     /* Operators */
     OP_PLUS, OP_MINUS, OP_STAR, OP_SLASH, OP_PERCENT,
     OP_EQ, OP_EQ_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE,

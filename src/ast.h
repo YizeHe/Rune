@@ -23,6 +23,7 @@ typedef enum {
     STMT_STRUCT, STMT_ENUM, STMT_TRAIT, STMT_IMPL,
     STMT_FN, STMT_EXTERN_BLOCK, STMT_MACRO,
     STMT_DERIVE, STMT_TRY,
+    STMT_SWITCH, STMT_BREAK, STMT_CONTINUE, STMT_THROW,
 
     /* Expressions */
     EXPR_INT, EXPR_FLOAT, EXPR_STR, EXPR_CHAR, EXPR_BOOL,
@@ -171,6 +172,14 @@ struct Stmt {
         struct { char **traits; int count; Stmt *target; } derive_stmt;
         /* STMT_TRY */
         struct { Stmt *body; struct CatchArm *catches; int catch_count; } try_stmt;
+        /* STMT_SWITCH */
+        struct { Expr *tag; struct SwitchCase *cases; int case_count; Stmt *default_body; } switch_stmt;
+        /* STMT_BREAK */
+        struct { int dummy; } break_stmt;
+        /* STMT_CONTINUE */
+        struct { int dummy; } continue_stmt;
+        /* STMT_THROW */
+        struct { Expr *value; } throw_stmt;
     } data;
 };
 
@@ -302,6 +311,12 @@ typedef struct CatchArm {
     Type   *error_type;
     Stmt   *body;
 } CatchArm;
+
+typedef struct SwitchCase {
+    Expr  **values;
+    int     value_count;
+    Stmt   *body;
+} SwitchCase;
 
 /*=== Module (top-level compilation unit) ===*/
 typedef struct Module {
