@@ -193,7 +193,6 @@ static void sync(Parser *p) {
 static int infix_prec(TokenKind k) {
     switch (k) {
         case OP_EQ:         return 1;
-        case OP_QUESTION:   return 2;
         case OP_DOT_DOT:    return 3;
         case OP_OR:         return 4;
         case OP_AND:        return 5;
@@ -207,6 +206,7 @@ static int infix_prec(TokenKind k) {
         case OP_PLUS: case OP_MINUS:            return 12;
         case KW_AS:  case KW_IS:               return 13;
         case OP_STAR: case OP_SLASH: case OP_PERCENT: return 14;
+        case OP_QUESTION: return 1; /* GLTK ternary: lowest precedence, right-assoc */
         default: return -1;
     }
 }
@@ -229,15 +229,14 @@ static Expr *parse_precedence(Parser *p, int min_prec) {
 
         TokenKind op = p->cur.kind;
         int prec = infix_prec(op);
-        if (prec < min_prec) break;
 
         if (op == OP_QUESTION) {
-            /* Ternary: cond ? then_expr : else_expr */
+            /* Ternary: cond ? then_expr : else_expr — handles at any min_prec */
             SrcLoc loc = p->cur.loc;
             advance(p); /* consume '?' */
             Expr *then_expr = parse_expr(p);
             expect_consume(p, OP_COLON, "':' in ternary expression");
-            Expr *else_expr = parse_precedence(p, prec);
+            Expr *else_expr = parse_precedence(p, 1); /* right-assoc */
             Expr *tern = new_expr(p->arena, EXPR_IF, loc);
             tern->data.if_expr.cond = left;
             tern->data.if_expr.then_expr = then_expr;
@@ -245,6 +244,8 @@ static Expr *parse_precedence(Parser *p, int min_prec) {
             left = tern;
             continue;
         }
+
+        if (prec < min_prec) break;
 
         if (op == KW_AS || op == KW_IS) {
             bool is_as = (op == KW_AS);
@@ -531,42 +532,51 @@ static Expr *parse_atom(Parser *p) {
             return ev;
         }
 
-        /* Struct literal: Type { field: val, ... } — only if no newline before { */
+        /* Struct literal: Type { field: val, ... } — only if:
+           1. No newline before {
+           2. Peek shows identifier followed by : or , (struct lit pattern, not a block) */
         if (p->cur.kind == DL_LBRACE && !p->prev_had_newline) {
-            advance(p);
-            int fc = 0, fcap = 8;
-            char **fnames = arena_alloc(p->arena, sizeof(char*) * fcap);
-            Expr **fvals  = arena_alloc(p->arena, sizeof(Expr*) * fcap);
+            Token peek_tok = lexer_peek(p->lexer);
+            if (peek_tok.kind == TK_IDENT) {
+                Token peek2 = lexer_peek2(p->lexer);
+                if (peek2.kind == OP_COLON || peek2.kind == DL_COMMA || peek2.kind == DL_RBRACE) {
+                    /* Looks like struct literal */
+                    advance(p); /* consume '{' */
+                    int fc = 0, fcap = 8;
+                    char **fnames = arena_alloc(p->arena, sizeof(char*) * fcap);
+                    Expr **fvals  = arena_alloc(p->arena, sizeof(Expr*) * fcap);
 
-            if (p->cur.kind != DL_RBRACE) {
-                do {
-                    if (fc >= fcap) {
-                        fcap *= 2;
-                        char **nn = arena_alloc(p->arena, sizeof(char*) * fcap);
-                        Expr **nv = arena_alloc(p->arena, sizeof(Expr*) * fcap);
-                        memcpy(nn, fnames, sizeof(char*) * fc);
-                        memcpy(nv, fvals, sizeof(Expr*) * fc);
-                        fnames = nn; fvals = nv;
+                    if (p->cur.kind != DL_RBRACE) {
+                        do {
+                            if (fc >= fcap) {
+                                fcap *= 2;
+                                char **nn = arena_alloc(p->arena, sizeof(char*) * fcap);
+                                Expr **nv = arena_alloc(p->arena, sizeof(Expr*) * fcap);
+                                memcpy(nn, fnames, sizeof(char*) * fc);
+                                memcpy(nv, fvals, sizeof(Expr*) * fc);
+                                fnames = nn; fvals = nv;
+                            }
+                            if (p->cur.kind != TK_IDENT) {
+                                rune_error(p->cur.loc, "expected field name, got %s", token_kind_name(p->cur.kind));
+                                break;
+                            }
+                            fnames[fc] = arena_strdup(p->arena, p->cur.value.str_val);
+                            advance(p);
+                            consume_colon(p);
+                            fvals[fc] = parse_expr(p);
+                            fc++;
+                        } while (consume(p, DL_COMMA));
                     }
-                    if (p->cur.kind != TK_IDENT) {
-                        rune_error(p->cur.loc, "expected field name, got %s", token_kind_name(p->cur.kind));
-                        break;
-                    }
-                    fnames[fc] = arena_strdup(p->arena, p->cur.value.str_val);
-                    advance(p);
-                    consume_colon(p); /* field: value */
-                    fvals[fc] = parse_expr(p);
-                    fc++;
-                } while (consume(p, DL_COMMA));
+                    expect_consume(p, DL_RBRACE, "'}' after struct literal");
+
+                    Expr *sl = new_expr(p->arena, EXPR_STRUCT_LIT, loc);
+                    sl->data.struct_lit.struct_name = name;
+                    sl->data.struct_lit.field_names = fnames;
+                    sl->data.struct_lit.field_vals = fvals;
+                    sl->data.struct_lit.field_count = fc;
+                    return sl;
+                }
             }
-            expect_consume(p, DL_RBRACE, "'}' after struct literal");
-
-            Expr *sl = new_expr(p->arena, EXPR_STRUCT_LIT, loc);
-            sl->data.struct_lit.struct_name = name;
-            sl->data.struct_lit.field_names = fnames;
-            sl->data.struct_lit.field_vals = fvals;
-            sl->data.struct_lit.field_count = fc;
-            return sl;
         }
 
         /* Plain identifier */

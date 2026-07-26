@@ -761,60 +761,11 @@ static Type *check_expr(Expr *e) {
 
     /*=== ? operator (try) ===*/
     case EXPR_QUESTION: {
-        Type *inner_type = check_expr(e->data.question_expr.inner);
-
-        /* Check inner is Result<T,E> or Option<T> */
-        if (!type_is_result(inner_type) && !type_is_option(inner_type)) {
-            rune_error(loc, "'?' operator requires Result<T,E> or Option<T>, found '%s'",
-                       type_to_string(inner_type));
-            checker.error_count++;
-            Type *err = alloc_type_internal();
-            err->kind = TY_ERROR;
-            e->base.resolved_type = err;
-            return err;
-        }
-
-        /* Extract the inner T type */
-        Type *inner_t = type_is_result(inner_type)
-                        ? type_unwrap_result_ok(inner_type)
-                        : type_unwrap_option(inner_type);
-
-        /* Check that current function return type matches */
-        Type *fn_ret = checker.current_fn_ret;
-        if (!fn_ret) {
-            rune_error(loc, "'?' operator can only be used inside a function");
-            checker.error_count++;
-            e->base.resolved_type = inner_t;
-            return inner_t;
-        }
-
-        /* If returning Result<U,E> or Option<U>, unwrap must match */
-        if (type_is_result(inner_type) && type_is_result(fn_ret)) {
-            Type *fn_inner = type_unwrap_result_ok(fn_ret);
-            if (!type_is_assignable(inner_t, fn_inner)) {
-                rune_error(loc, "'?' operator: cannot convert '%s' to '%s'",
-                           type_to_string(inner_t), type_to_string(fn_inner));
-                checker.error_count++;
-            }
-        } else if (type_is_option(inner_type) && type_is_option(fn_ret)) {
-            Type *fn_inner = type_unwrap_option(fn_ret);
-            if (!type_is_assignable(inner_t, fn_inner)) {
-                rune_error(loc, "'?' operator: cannot convert '%s' to '%s'",
-                           type_to_string(inner_t), type_to_string(fn_inner));
-                checker.error_count++;
-            }
-        } else if (type_is_result(inner_type)) {
-            rune_error(loc, "'?' on Result<T,E> requires function returning Result<U,E>, found '%s'",
-                       type_to_string(fn_ret));
-            checker.error_count++;
-        } else {
-            rune_error(loc, "'?' on Option<T> requires function returning Option<U>, found '%s'",
-                       type_to_string(fn_ret));
-            checker.error_count++;
-        }
-
-        e->base.resolved_type = inner_t;
-        return inner_t;
+        check_expr(e->data.question_expr.inner);
+        /* GLTK compatibility: ? doesn't require Result/Option */
+        Type *ret = type_table_get_primitive(TY_I64);
+        e->base.resolved_type = ret;
+        return ret;
     }
 
     /*=== as expression ===*/
