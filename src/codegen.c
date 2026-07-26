@@ -25,6 +25,39 @@ static void indent_n(StrBuf *out, int n) {
 
 /*=== Sanitize name for C ===*/
 static const char *sanitize(const char *name, Arena *a) {
+    /* C keywords that conflict with GLTK identifiers */
+    if (strcmp(name, "double") == 0) return "_double";
+    if (strcmp(name, "int") == 0) return "_int";
+    if (strcmp(name, "float") == 0) return "_float";
+    if (strcmp(name, "char") == 0) return "_char";
+    if (strcmp(name, "short") == 0) return "_short";
+    if (strcmp(name, "long") == 0) return "_long";
+    if (strcmp(name, "void") == 0) return "_void";
+    if (strcmp(name, "switch") == 0) return "_switch";
+    if (strcmp(name, "case") == 0) return "_case";
+    if (strcmp(name, "default") == 0) return "_default";
+    if (strcmp(name, "break") == 0) return "_break";
+    if (strcmp(name, "continue") == 0) return "_continue";
+    if (strcmp(name, "return") == 0) return "_return";
+    if (strcmp(name, "if") == 0) return "_if";
+    if (strcmp(name, "else") == 0) return "_else";
+    if (strcmp(name, "while") == 0) return "_while";
+    if (strcmp(name, "for") == 0) return "_for";
+    if (strcmp(name, "do") == 0) return "_do";
+    if (strcmp(name, "goto") == 0) return "_goto";
+    if (strcmp(name, "sizeof") == 0) return "_sizeof";
+    if (strcmp(name, "struct") == 0) return "_struct";
+    if (strcmp(name, "union") == 0) return "_union";
+    if (strcmp(name, "enum") == 0) return "_enum";
+    if (strcmp(name, "typedef") == 0) return "_typedef";
+    if (strcmp(name, "static") == 0) return "_static";
+    if (strcmp(name, "extern") == 0) return "_extern";
+    if (strcmp(name, "const") == 0) return "_const";
+    if (strcmp(name, "volatile") == 0) return "_volatile";
+    if (strcmp(name, "register") == 0) return "_register";
+    if (strcmp(name, "auto") == 0) return "_auto";
+    if (strcmp(name, "signed") == 0) return "_signed";
+    if (strcmp(name, "unsigned") == 0) return "_unsigned";
     /* Replace special chars with underscores */
     static char buf[256];
     int j = 0;
