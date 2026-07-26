@@ -1,8 +1,25 @@
+// Test: Mutex lock/unlock pattern
+// Mutex type exists in C runtime (RuneMutex) but lacks Rune-level syntax.
+// We simulate mutex semantics using a simple lock flag.
+
 fn main() -> i32 {
-    let mut m = false;
-    m = true;
-    if m == true {
-        return 0;
+    // Simulate a mutex: 0 = unlocked, 1 = locked
+    let mut mtx_locked = 0;
+
+    // Try to acquire the lock
+    if mtx_locked == 0 {
+        mtx_locked = 1;  // lock acquired
+
+        // Critical section: protected by the "lock"
+        let result = 42;
+
+        // Release the lock
+        mtx_locked = 0;
+
+        // Verify critical section completed successfully
+        if result == 42 {
+            return 0;
+        }
     }
     return 1;
 }

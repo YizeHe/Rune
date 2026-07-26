@@ -362,6 +362,41 @@ static Expr *parse_atom(Parser *p) {
     SrcLoc loc = p->cur.loc;
 
     switch (p->cur.kind) {
+    /* Macro invocation: @macro_name!(args) */
+    case DL_AT: {
+        advance(p); /* consume '@' */
+        if (p->cur.kind != TK_IDENT) {
+            rune_error(p->cur.loc, "expected macro name after '@'");
+            return NULL;
+        }
+        char *macro_name = arena_strdup(p->arena, p->cur.value.str_val);
+        advance(p);
+        /* Expect '!' */
+        if (p->cur.kind != OP_NOT) {
+            rune_error(p->cur.loc, "expected '!' after macro name in invocation");
+            return NULL;
+        }
+        advance(p);
+        /* Parse args in parentheses */
+        expect_consume(p, DL_LPAREN, "'(' for macro arguments");
+        Expr *argbuf[64]; int n = 0;
+        if (p->cur.kind != DL_RPAREN) {
+            do {
+                if (n >= 64) { rune_error(p->cur.loc, "too many macro arguments"); break; }
+                argbuf[n++] = parse_expr(p);
+            } while (consume(p, DL_COMMA));
+        }
+        expect_consume(p, DL_RPAREN, "')' after macro arguments");
+        Expr *mi = new_expr(p->arena, EXPR_MACRO_INVOKE, loc);
+        mi->data.macro_invoke_expr.name = macro_name;
+        mi->data.macro_invoke_expr.arg_count = n;
+        if (n > 0) {
+            mi->data.macro_invoke_expr.args = arena_alloc(p->arena, sizeof(Expr*) * n);
+            memcpy(mi->data.macro_invoke_expr.args, argbuf, sizeof(Expr*) * n);
+        }
+        return mi;
+    }
+
     /* Literals */
     case TK_INT_LIT: {
         Expr *e = new_expr(p->arena, EXPR_INT, loc);

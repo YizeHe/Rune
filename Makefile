@@ -12,6 +12,10 @@ SRC = src/main.c \
       src/parser/parser.c \
       src/types/types.c \
       src/checker/typecheck.c \
+      src/checker/zoneck.c \
+      src/checker/borrowck.c \
+      src/checker/macro_expand.c \
+      src/checker/macro_expand.c \
       src/codegen.c \
       src/runtime/zone.c \
       src/runtime/fiber.c \

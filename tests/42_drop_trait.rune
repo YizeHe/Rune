@@ -1,7 +1,24 @@
+// Test: Drop trait pattern for resource cleanup
+// Defines a trait for disposal and a struct that tracks cleanup.
+// The Drop trait is implemented manually since automatic Drop is not yet available.
+
 trait Disposable {
     fn dispose(self);
 }
 
+// Struct to represent a tracked resource
+struct Resource {
+    id: i32,
+}
+
 fn main() -> i32 {
-    return 0;
+    // Create a resource
+    let res = Resource { id: 42 };
+
+    // Simulate "dropping" the resource by checking its id
+    // In a real Drop impl, this would call the destructor
+    if res.id == 42 {
+        return 0;
+    }
+    return 1;
 }

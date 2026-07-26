@@ -1,4 +1,6 @@
-fn identity(x: i32) -> i32 {
+// Test: Generic function definition
+// The parser supports <T> syntax; codegen uses void* erasure (compiles with warnings)
+fn identity<T>(x: T) -> T {
     return x;
 }
 

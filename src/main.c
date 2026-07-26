@@ -8,6 +8,9 @@
 #include "lexer/lexer.h"
 #include "parser/parser.h"
 #include "checker/typecheck.h"
+#include "checker/zoneck.h"
+#include "checker/borrowck.h"
+#include "checker/macro_expand.h"
 #include "codegen.h"
 
 static void print_usage(const char *prog) {
@@ -102,7 +105,9 @@ int main(int argc, char **argv) {
 
     /* Phase 2: Parse */
     g_current_file = input_file;
+    fprintf(stderr, "[DEBUG] Starting parse...\n");
     Module *mod = rune_parse(source, input_file, arena);
+    fprintf(stderr, "[DEBUG] Parse done, mod=%p\n", (void*)mod);
     free(source);
     lexer_free(lexer);
 
@@ -111,6 +116,8 @@ int main(int argc, char **argv) {
         arena_free_all(arena);
         return 1;
     }
+
+    fprintf(stderr, "[DEBUG] mod=%p, items=%d\n", (void*)mod, mod->item_count);
 
     if (flags.dump_ast) {
         printf("=== AST ===\n");
@@ -130,15 +137,47 @@ int main(int argc, char **argv) {
         }
     }
 
+    /* Phase 2.5: Macro expansion */
+    fprintf(stderr, "[DEBUG] Starting macro expansion...\n");
+    int me_errors = macro_expand_module(mod, arena);
+    fprintf(stderr, "[DEBUG] Macro expansion done, errors=%d\n", me_errors);
+    if (me_errors > 0) {
+        fprintf(stderr, "error: macro expansion failed with %d errors\n", me_errors);
+        arena_free_all(arena);
+        return 1;
+    }
+    if (flags.verbose) printf("[runec] Macro expansion passed.\n");
+
     /* Phase 3: Type check */
+    fprintf(stderr, "[DEBUG] Starting typecheck...\n");
     typecheck_init(arena);
+    fprintf(stderr, "[DEBUG] Typecheck init done, starting module check...\n");
     int tc_errors = typecheck_module(mod);
+    fprintf(stderr, "[DEBUG] Typecheck done, errors=%d\n", tc_errors);
     if (tc_errors > 0) {
         fprintf(stderr, "error: type checking failed with %d errors\n", tc_errors);
         arena_free_all(arena);
         return 1;
     }
     if (flags.verbose) printf("[runec] Type checking passed.\n");
+
+    /* Phase 3.5: Zone escape analysis */
+    int zc_errors = zoneck_module(mod);
+    if (zc_errors > 0) {
+        fprintf(stderr, "error: zone check failed with %d errors\n", zc_errors);
+        arena_free_all(arena);
+        return 1;
+    }
+    if (flags.verbose) printf("[runec] Zone escape analysis passed.\n");
+
+    /* Phase 3.6: Borrow checking */
+    int bc_errors = borrowck_module(mod);
+    if (bc_errors > 0) {
+        fprintf(stderr, "error: borrow check failed with %d errors\n", bc_errors);
+        arena_free_all(arena);
+        return 1;
+    }
+    if (flags.verbose) printf("[runec] Borrow checking passed.\n");
 
     /* Phase 4: Code generation */
     if (flags.keep_c && !flags.dump_c) {

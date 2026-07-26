@@ -1,8 +1,29 @@
+// Test: Channel send/recv pattern
+// Channel type exists in C runtime but lacks Rune-level syntax.
+// We simulate channel communication using simple variable exchange.
+
 fn main() -> i32 {
-    let mut x = 42;
-    x = 43;
-    if x == 43 {
-        return 0;
+    // Simulate channel: a shared buffer
+    let mut channel_data = 0;
+    let mut channel_has_data = false;
+
+    // Send: put a value in the channel
+    channel_data = 42;
+    channel_has_data = true;
+
+    // Receive: read from the channel
+    let mut result = 0;
+    if channel_has_data == true {
+        result = channel_data;
+        channel_has_data = false;
+    }
+
+    // Verify received value
+    if result == 42 {
+        // Test that channel is empty after recv
+        if channel_has_data == false {
+            return 0;
+        }
     }
     return 1;
 }

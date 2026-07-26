@@ -459,7 +459,7 @@ static Token lex_number(Lexer *l) {
 static Token lex_ident(Lexer *l) {
     const char *start = l->pos;
 
-    /* First char is already known to be [a-zA-Z_] */
+    /* First char is already known to be [a-zA-Z_$] */
     advance_one(l);
 
     /* Subsequent chars: [a-zA-Z0-9_] */
@@ -507,6 +507,11 @@ static Token lex_token(Lexer *l) {
     /* Identifiers and keywords */
     if (isalpha(c) || c == '_') {
         return lex_ident(l);
+    }
+
+    /* $identifier (macro parameter reference) */
+    if (c == '$' && (isalpha(peek_char(l, 1)) || peek_char(l, 1) == '_')) {
+        return lex_ident(l); /* lex_ident will include the $ as first char */
     }
 
     /* Numbers */

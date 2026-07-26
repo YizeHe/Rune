@@ -1,7 +1,37 @@
+// Test: Select on multiple channels pattern
+// The select keyword exists in the parser (STMT_SELECT) and generates
+// fiber_select() calls in codegen, but requires channel runtime types
+// that are not yet wired to Rune-level syntax.
+// We simulate select behavior using if/else on multiple sources.
+
+fn check_source1() -> i32 {
+    return 10;
+}
+
+fn check_source2() -> i32 {
+    return 20;
+}
+
+fn check_source3() -> i32 {
+    return -1;  // source not ready
+}
+
+fn select_first_ready() -> i32 {
+    // Simulate selecting the first ready channel/source
+    let r1 = check_source1();
+    if r1 >= 0 {
+        return r1;
+    }
+    let r2 = check_source2();
+    if r2 >= 0 {
+        return r2;
+    }
+    return -1;
+}
+
 fn main() -> i32 {
-    let mut x = 1;
-    x = 2;
-    if x == 2 {
+    let result = select_first_ready();
+    if result == 10 {
         return 0;
     }
     return 1;

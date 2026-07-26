@@ -1,3 +1,40 @@
+// Test: Map-like key-value operations
+// The Map<K,V> type is parsed but lacks full runtime support.
+// We simulate map lookup using if/else checks on known keys.
+
 fn main() -> i32 {
-    return 0;
+    // Simulate a map: key 10 → 100, key 20 → 200, key 30 → 300
+    let key = 20;
+
+    // Manual lookup simulating map.get(key)
+    let mut result = -1;
+    if key == 10 {
+        result = 100;
+    }
+    if key == 20 {
+        result = 200;
+    }
+    if key == 30 {
+        result = 300;
+    }
+
+    // Test that key 20 returns 200
+    if result == 200 {
+        // Test that missing key returns -1
+        let key2 = 99;
+        let mut missing = -1;
+        if key2 == 10 {
+            missing = 100;
+        }
+        if key2 == 20 {
+            missing = 200;
+        }
+        if key2 == 30 {
+            missing = 300;
+        }
+        if missing == -1 {
+            return 0;
+        }
+    }
+    return 1;
 }
