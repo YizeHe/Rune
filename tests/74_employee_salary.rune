@@ -1,0 +1,16 @@
+// 工资计算：基本工资 + 加班费（加班小时 × 时薪 × 1.5）
+
+fn main() -> i32 {
+    let base = 4000;          // 基本工资
+    let hourly = 100;         // 时薪
+    let overtime_hours = 8;   // 加班小时
+
+    // 加班费 = 8 * 100 * 1.5 = 1200（1.5 用 ×3/2 表示）
+    let overtime = overtime_hours * hourly * 3 / 2;
+    let total = base + overtime;
+
+    if total == 5200 {
+        return 0;
+    }
+    return 1;
+}

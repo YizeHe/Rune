@@ -396,9 +396,16 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
         sb_append(out, fname);
         break;
     }
-    case EXPR_ARRAY_LIT:
+    case EXPR_ARRAY_LIT: {
+        Type *lt = e->base.resolved_type;
         sb_append(out, "(");
-        cg_type(out, e->base.resolved_type);
+        /* Array literal must emit the element type, not the pointer form,
+           so the compound literal is a real T[] whose elements are contiguous. */
+        if (lt && lt->kind == TY_ARRAY && lt->inner) {
+            cg_type_cname(out, lt->inner);
+        } else {
+            cg_type(out, lt);
+        }
         sb_append(out, "[]){");
         for (int i = 0; i < e->data.array_lit.count; i++) {
             if (i > 0) sb_append(out, ", ");
@@ -406,6 +413,7 @@ static void cg_expr(StrBuf *out, Expr *e, int indent) {
         }
         sb_append(out, "}");
         break;
+    }
     case EXPR_STRUCT_LIT: {
         const char *sn = sanitize(e->data.struct_lit.struct_name, cg_arena);
         sb_appendf(out, "(__rune_%s){", sn);

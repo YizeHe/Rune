@@ -1,0 +1,23 @@
+// 数组最大值与最小值
+
+fn main() -> i32 {
+    let arr = [34, 7, 23, 32, 5, 62];
+    let mut max = arr[0];
+    let mut min = arr[0];
+    let mut i = 1;
+    while i < 6 {
+        if arr[i] > max {
+            max = arr[i];
+        }
+        if arr[i] < min {
+            min = arr[i];
+        }
+        i = i + 1;
+    }
+    if max == 62 {
+        if min == 5 {
+            return 0;
+        }
+    }
+    return 1;
+}

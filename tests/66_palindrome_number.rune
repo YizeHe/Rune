@@ -1,0 +1,27 @@
+// 回文数判断：验证 12321 是回文、12345 不是
+
+fn reverse(n: i32) -> i32 {
+    let mut x = n;
+    let mut r = 0;
+    while x > 0 {
+        r = r * 10 + (x % 10);
+        x = x / 10;
+    }
+    return r;
+}
+
+fn is_palindrome(n: i32) -> i32 {
+    if reverse(n) == n {
+        return 1;
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    if is_palindrome(12321) == 1 {
+        if is_palindrome(12345) == 0 {
+            return 0;
+        }
+    }
+    return 1;
+}

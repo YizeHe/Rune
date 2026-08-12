@@ -1,0 +1,18 @@
+// 数组求和与平均值
+
+fn main() -> i32 {
+    let arr = [10, 20, 30, 40, 50];
+    let mut sum = 0;
+    let mut i = 0;
+    while i < 5 {
+        sum = sum + arr[i];
+        i = i + 1;
+    }
+    let avg = sum / 5;
+    if sum == 150 {
+        if avg == 30 {
+            return 0;
+        }
+    }
+    return 1;
+}

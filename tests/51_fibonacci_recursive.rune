@@ -1,0 +1,15 @@
+// 递归斐波那契：验证 fib(10) == 55
+
+fn fib(n: i32) -> i32 {
+    if n <= 1 {
+        return n;
+    }
+    return fib(n - 1) + fib(n - 2);
+}
+
+fn main() -> i32 {
+    if fib(10) == 55 {
+        return 0;
+    }
+    return 1;
+}

@@ -1,0 +1,24 @@
+// 迭代斐波那契：验证 fib(15) == 610
+
+fn fib(n: i32) -> i32 {
+    if n <= 1 {
+        return n;
+    }
+    let mut a = 0;
+    let mut b = 1;
+    let mut i = 2;
+    while i <= n {
+        let c = a + b;
+        a = b;
+        b = c;
+        i = i + 1;
+    }
+    return b;
+}
+
+fn main() -> i32 {
+    if fib(15) == 610 {
+        return 0;
+    }
+    return 1;
+}

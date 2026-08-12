@@ -1,0 +1,16 @@
+// 复利计算（整数，按分）：本金 10000 分，年利率 5%，复利 3 年
+
+fn main() -> i32 {
+    let mut amount = 10000; // 本金（分）
+    let rate = 5;           // 年利率 5%
+
+    // 复利 3 年：每年 利息 = 当前本金 * 5 / 100
+    amount = amount + amount * rate / 100; // 第1年：10500
+    amount = amount + amount * rate / 100; // 第2年：11025
+    amount = amount + amount * rate / 100; // 第3年：11576
+
+    if amount == 11576 {
+        return 0;
+    }
+    return 1;
+}

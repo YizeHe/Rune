@@ -1,0 +1,27 @@
+// 折扣计算：满 100 打 9 折，满 200 打 8 折（整数运算）
+
+fn discount(price: i32) -> i32 {
+    if price >= 200 {
+        return price * 8 / 10;
+    }
+    if price >= 100 {
+        return price * 9 / 10;
+    }
+    return price;
+}
+
+fn main() -> i32 {
+    // 50 不打折，100 打 9 折，150 打 9 折，200 打 8 折，300 打 8 折
+    if discount(50) == 50 {
+        if discount(100) == 90 {
+            if discount(150) == 135 {
+                if discount(200) == 160 {
+                    if discount(300) == 240 {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}

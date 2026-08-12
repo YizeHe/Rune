@@ -1,0 +1,28 @@
+// 闰年判断：能被4整除且（不能被100整除或能被400整除）
+
+fn is_leap(year: i32) -> i32 {
+    // 返回 1 表示闰年，0 表示非闰年
+    if year % 4 == 0 {
+        if year % 100 != 0 {
+            return 1;
+        }
+        if year % 400 == 0 {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    // 2000、2024 是闰年；1900、2023 不是
+    if is_leap(2000) == 1 {
+        if is_leap(2024) == 1 {
+            if is_leap(1900) == 0 {
+                if is_leap(2023) == 0 {
+                    return 0;
+                }
+            }
+        }
+    }
+    return 1;
+}

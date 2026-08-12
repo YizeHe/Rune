@@ -1,0 +1,23 @@
+// 银行账户（struct 表示，金额用分）
+
+struct Account {
+    balance: i32,
+}
+
+fn main() -> i32 {
+    let mut acc = Account { balance: 10000 };
+
+    // 存 5000 分
+    acc.balance = acc.balance + 5000;
+    // 取 3000 分
+    acc.balance = acc.balance - 3000;
+    // 尝试取 20000 分（超额，拒绝）
+    if acc.balance >= 20000 {
+        acc.balance = acc.balance - 20000;
+    }
+    // 最终余额应为 12000 分
+    if acc.balance == 12000 {
+        return 0;
+    }
+    return 1;
+}

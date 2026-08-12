@@ -1,0 +1,23 @@
+// 最小公倍数：验证 lcm(4, 6) == 12（lcm = a * b / gcd）
+
+fn gcd(a: i32, b: i32) -> i32 {
+    let mut x = a;
+    let mut y = b;
+    while y != 0 {
+        let t = y;
+        y = x % y;
+        x = t;
+    }
+    return x;
+}
+
+fn lcm(a: i32, b: i32) -> i32 {
+    return (a * b) / gcd(a, b);
+}
+
+fn main() -> i32 {
+    if lcm(4, 6) == 12 {
+        return 0;
+    }
+    return 1;
+}

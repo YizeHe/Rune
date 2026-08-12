@@ -1,0 +1,24 @@
+// 素数判断：验证 is_prime(97) 为真、is_prime(100) 为假
+
+fn is_prime(n: i32) -> i32 {
+    if n < 2 {
+        return 0;
+    }
+    let mut i = 2;
+    while i * i <= n {
+        if n % i == 0 {
+            return 0;
+        }
+        i = i + 1;
+    }
+    return 1;
+}
+
+fn main() -> i32 {
+    if is_prime(97) == 1 {
+        if is_prime(100) == 0 {
+            return 0;
+        }
+    }
+    return 1;
+}

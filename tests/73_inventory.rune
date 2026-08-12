@@ -1,0 +1,34 @@
+// 库存管理：库存数组，出货后更新并检查是否足够
+
+fn main() -> i32 {
+    let mut stock = [10, 5, 8, 3];
+
+    // 出货：第0类 3 件（10 -> 7）
+    if stock[0] >= 3 {
+        stock[0] = stock[0] - 3;
+    }
+    // 出货：第1类 5 件（5 -> 0）
+    if stock[1] >= 5 {
+        stock[1] = stock[1] - 5;
+    }
+    // 出货：第2类 8 件（8 -> 0）
+    if stock[2] >= 8 {
+        stock[2] = stock[2] - 8;
+    }
+    // 出货：第3类 10 件（库存不足，拒绝）
+    if stock[3] >= 10 {
+        stock[3] = stock[3] - 10;
+    }
+
+    // 最终库存应为 [7, 0, 0, 3]
+    if stock[0] == 7 {
+        if stock[1] == 0 {
+            if stock[2] == 0 {
+                if stock[3] == 3 {
+                    return 0;
+                }
+            }
+        }
+    }
+    return 1;
+}

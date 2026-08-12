@@ -1,0 +1,37 @@
+// 选择排序：[64,25,12,22,11] -> [11,12,22,25,64]
+
+fn selection_sort(arr: [i32; 5]) -> i32 {
+    let mut i = 0;
+    while i < 4 {
+        let mut min_idx = i;
+        let mut j = i + 1;
+        while j < 5 {
+            if arr[j] < arr[min_idx] {
+                min_idx = j;
+            }
+            j = j + 1;
+        }
+        let tmp = arr[i];
+        arr[i] = arr[min_idx];
+        arr[min_idx] = tmp;
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let mut arr = [64, 25, 12, 22, 11];
+    selection_sort(arr);
+    if arr[0] == 11 {
+        if arr[1] == 12 {
+            if arr[2] == 22 {
+                if arr[3] == 25 {
+                    if arr[4] == 64 {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}

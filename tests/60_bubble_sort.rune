@@ -1,0 +1,37 @@
+// 冒泡排序：[5,2,8,1,9,3] -> [1,2,3,5,8,9]
+
+fn bubble_sort(arr: [i32; 6]) -> i32 {
+    let mut i = 0;
+    while i < 5 {
+        let mut j = 0;
+        while j < 5 - i {
+            if arr[j] > arr[j + 1] {
+                let tmp = arr[j];
+                arr[j] = arr[j + 1];
+                arr[j + 1] = tmp;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let mut arr = [5, 2, 8, 1, 9, 3];
+    bubble_sort(arr);
+    if arr[0] == 1 {
+        if arr[1] == 2 {
+            if arr[2] == 3 {
+                if arr[3] == 5 {
+                    if arr[4] == 8 {
+                        if arr[5] == 9 {
+                            return 0;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}

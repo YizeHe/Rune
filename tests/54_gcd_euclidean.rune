@@ -1,0 +1,21 @@
+// 欧几里得 GCD：验证 gcd(48, 36) == 12 和 gcd(17, 13) == 1
+
+fn gcd(a: i32, b: i32) -> i32 {
+    let mut x = a;
+    let mut y = b;
+    while y != 0 {
+        let t = y;
+        y = x % y;
+        x = t;
+    }
+    return x;
+}
+
+fn main() -> i32 {
+    if gcd(48, 36) == 12 {
+        if gcd(17, 13) == 1 {
+            return 0;
+        }
+    }
+    return 1;
+}

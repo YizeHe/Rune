@@ -1,0 +1,18 @@
+// 反转数字：验证 reverse(1234) == 4321
+
+fn reverse(n: i32) -> i32 {
+    let mut x = n;
+    let mut r = 0;
+    while x > 0 {
+        r = r * 10 + (x % 10);
+        x = x / 10;
+    }
+    return r;
+}
+
+fn main() -> i32 {
+    if reverse(1234) == 4321 {
+        return 0;
+    }
+    return 1;
+}

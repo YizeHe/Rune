@@ -1,0 +1,43 @@
+// 插入排序：[12,11,13,5,6] -> [5,6,11,12,13]
+
+fn insertion_sort(arr: [i32; 5]) -> i32 {
+    let mut i = 1;
+    while i < 5 {
+        let key = arr[i];
+        // 找到 key 应插入的位置 pos（左侧第一个大于 key 的元素）
+        let mut pos = i;
+        let mut k = i - 1;
+        while k >= 0 {
+            if arr[k] > key {
+                pos = k;
+            }
+            k = k - 1;
+        }
+        // 把 pos..i-1 的元素整体右移一位
+        k = i - 1;
+        while k >= pos {
+            arr[k + 1] = arr[k];
+            k = k - 1;
+        }
+        arr[pos] = key;
+        i = i + 1;
+    }
+    return 0;
+}
+
+fn main() -> i32 {
+    let mut arr = [12, 11, 13, 5, 6];
+    insertion_sort(arr);
+    if arr[0] == 5 {
+        if arr[1] == 6 {
+            if arr[2] == 11 {
+                if arr[3] == 12 {
+                    if arr[4] == 13 {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
