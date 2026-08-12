@@ -922,17 +922,26 @@ int codegen_module(Module *mod, const char *output_path, CompileFlags *flags) {
 
     /* Generate main() if not present */
     bool has_main = false;
+    int main_param_count = 0;
     for (int i = 0; i < mod->item_count; i++) {
         Stmt *item = mod->items[i];
         if (item->base.kind == STMT_FN && strcmp(item->data.fn_stmt.name, "main") == 0) {
             has_main = true;
+            main_param_count = item->data.fn_stmt.param_count;
             break;
         }
     }
     if (has_main) {
         sb_append(&out, "int main(int argc, char **argv) {\n");
         sb_append(&out, "    rune_rt_init();\n");
-        sb_append(&out, "    int __rune_result = (int)rune__main(argc);\n");
+        if (main_param_count == 0) {
+            sb_append(&out, "    int __rune_result = (int)rune__main();\n");
+        } else if (main_param_count == 1) {
+            sb_append(&out, "    int __rune_result = (int)rune__main(argc);\n");
+        } else {
+            /* main(argc, argv) — pass both; argv cast to int64_t to match typed params */
+            sb_append(&out, "    int __rune_result = (int)rune__main(argc, (int64_t)(intptr_t)argv);\n");
+        }
         sb_append(&out, "    rune_rt_cleanup();\n");
         sb_append(&out, "    return __rune_result;\n");
         sb_append(&out, "}\n");

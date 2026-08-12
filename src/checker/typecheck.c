@@ -129,10 +129,15 @@ static Type *type_for_unary_op(TokenKind op, Type *operand_type, Expr *operand, 
     (void)operand; (void)loc;
     switch (op) {
     case OP_MINUS:
-    case OP_NOT:
     case OP_BIT_NOT:
+        /* Preserve operand type for proper Rune type inference */
+        if (type_is_numeric(operand_type) || type_is_integer(operand_type))
+            return operand_type;
         return type_table_get_primitive(TY_I64);
+    case OP_NOT:
+        return type_table_get_primitive(TY_BOOL);
     case OP_STAR:
+        if (operand_type && operand_type->inner) return operand_type->inner;
         return type_table_get_primitive(TY_I64);
     case OP_AMPERSAND:
         return make_ref_type(operand_type, false);
@@ -142,16 +147,22 @@ static Type *type_for_unary_op(TokenKind op, Type *operand_type, Expr *operand, 
 }
 
 static Type *type_for_binary_op(TokenKind op, Type *lt, Type *rt, SrcLoc loc) {
-    (void)loc; /* GLTK compatibility: suppress unused warning */
+    (void)loc;
     switch (op) {
     /* Arithmetic */
     case OP_PLUS:
     case OP_MINUS:
     case OP_STAR:
     case OP_SLASH:
-    case OP_PERCENT:
-        /* GLTK compatibility: allow mixed types, return i64 */
+    case OP_PERCENT: {
+        /* Preserve Rune type inference: return common supertype of numeric operands */
+        if (type_is_numeric(lt) && type_is_numeric(rt)) {
+            Type *common = type_common_supertype(lt, rt);
+            return common ? common : lt;
+        }
+        /* GLTK compatibility: mixed/unknown types fall back to i64 */
         return type_table_get_primitive(TY_I64);
+    }
 
     /* Bitwise */
     case OP_BIT_AND:
@@ -159,6 +170,10 @@ static Type *type_for_binary_op(TokenKind op, Type *lt, Type *rt, SrcLoc loc) {
     case OP_BIT_XOR:
     case OP_SHL:
     case OP_SHR:
+        if (type_is_integer(lt) && type_is_integer(rt)) {
+            Type *common = type_common_supertype(lt, rt);
+            return common ? common : lt;
+        }
         return type_table_get_primitive(TY_I64);
 
     /* Comparison */
